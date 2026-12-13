@@ -1,6 +1,8 @@
 ## Persistent relay transport and host-authorized command replication; no second implementation of gameplay rules.
 extends Node
 
+const Opening = preload("res://scripts/runtime/opening.gd")
+
 signal lobby_changed
 signal notice(text: String)
 const URL := "wss://guerra-relay.feral-kingdom.workers.dev/v1/socket"
@@ -23,6 +25,8 @@ var pending_command := false
 var token := ""
 var nickname := "Player"
 var armies: Array = []
+## Menu choices persist across offline resets, separately from relay reconnect data.
+var offline_keys: Array = [[], []]
 var base: Dictionary = {}
 var base_revision := 0
 var history: Array = []
@@ -322,25 +326,32 @@ func decode_ref(data: Variant) -> TargetRef:
 			if ref != null: return TargetRef.property(ref, StringName(data.get("key", "")))
 	return null
 
-## Construct the exact selected armies in deterministic owner/deck order, requiring one hero and valid distinct card keys per owner.
+## Lobby and reconnect validate both decks together before committing any opening.
 func make_army(decks: Array) -> Array[UnitInfo]:
+	if decks.size() != 2: return []
+	var tiles := RegionMap.layout()
 	var result: Array[UnitInfo] = []
-	if decks.size() != 2: return result
-	for owner in [1, 2]:
-		if not decks[owner - 1] is Array: return []
-		var keys: Array = decks[owner - 1]
-		if keys.size() != int(room.get("settings", {}).get("army_size", 0)): return []
-		var available := {}
-		for unit in CardCatalogue.all_units(owner): available[unit.uuid.trim_suffix("-p%d" % owner)] = unit
-		var used := {}
-		var heroes := 0
-		for key in keys:
-			if not key is String or not available.has(key) or used.has(key): return []
-			used[key] = true
-			var unit: UnitInfo = available[key]
-			if unit.type == Enum.type.HERO: heroes += 1
-			result.append(unit)
-		if heroes != 1: return []
+	for seat in [1, 2]:
+		var keys: Variant = decks[seat - 1]
+		if not keys is Array or keys.size() != int(room.get("settings", {}).get("army_size", 0)): return []
+		var cards := Opening.decode(keys, seat, tiles)
+		if cards.is_empty(): return []
+		result.append_array(cards)
+	if not Opening.valid(result, tiles): return []
+	return result
+
+## Offline navigation checks the same choices as scene startup, including overlaps with auto seats.
+func offline_army() -> Array[UnitInfo]:
+	var tiles := RegionMap.layout()
+	var result := CardCatalogue.starter_army()
+	for seat in [1, 2]:
+		if offline_keys[seat - 1].is_empty(): continue
+		var cards := Opening.decode(offline_keys[seat - 1], seat, tiles)
+		if cards.is_empty(): return []
+		for index in range(result.size() - 1, -1, -1):
+			if result[index].player == seat: result.remove_at(index)
+		result.append_array(cards)
+	if not Opening.fill(result, tiles): return []
 	return result
 
 ## Game composition calls this after constructing the same armies; restore a settled base and replay only its accepted tail.
@@ -420,7 +431,14 @@ func _receive(data: Dictionary) -> void:
 			_update_room(data.room)
 			_persist()
 		"guest_army":
-			if data.get("army") is Array and not make_army([_host_army(), data.army]).is_empty(): notice.emit("Opponent's army is valid. Both players can ready up.")
+			if armies.size() != 2: return
+			armies[1] = []
+			if data.get("army") is Array:
+				if make_army([_host_army(), data.army]).is_empty():
+					notice.emit("Invalid or overlapping openings. Leave and adjust the decks in Build.")
+					return
+				armies[1] = data.army
+				lobby_changed.emit()
 		"started":
 			_update_room(data.room)
 			local_player = int(data.player)

@@ -116,13 +116,15 @@ static func gore_DR(damage: int, radius: int, tireless: bool = false,
 		DistanceSelector.within(radius, Selectors.Anchor.SUBJECT))
 	return with_action_policy(consequence, tireless, action_free)
 
-## Builds a costed Move or Fly; Move needs a free adjacent path and Fly ignores intermediates.
+## Only ordinary AS Walk 1 is implicit on cards. Menu commands still use the full movement definition.
 ## The chosen destination is resolved immediately and may create a delayed Bash on an enemy.
 static func movement(range: int, flying: bool = false, tireless: bool = false,
 		action_free: bool = false) -> Effect:
 	var consequence := Effect.ConsequencePhrase.new(Selectors.Self.new(),
 		Verbs.movement(range, flying, action_free), DistanceSelector.within(range, Selectors.Anchor.SUBJECT))
-	return with_action_policy(consequence, tireless, action_free)
+	var walk := with_action_policy(consequence, tireless, action_free)
+	walk.implicit = range == 1 and not flying and not tireless and not action_free
+	return walk
 
 ## CardCatalogue.bramble_empress() builds Push/Pull with fixed displacement distance and independent target radius.
 ## Unit-domain spatial targeting preserves CHOOSE_ONE; CombatResolver checks alignment, immovability and landing legality.

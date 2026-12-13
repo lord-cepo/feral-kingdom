@@ -124,11 +124,13 @@ static func all_units(player_id: int) -> Array[UnitInfo]:
 	units.append_array(FrontierRecruits.all_units(player_id))
 	return units.filter(BoardCharacter.supports)
 
-## Creates a 2-health Starting mage with Fire 2/2 and a death-triggered unrestricted single-unit Reset; implicit Walk 1 is supplied at setup.
+## Dark Mage uses Kindle Fire 2/2 and may select any existing unit for its death Reset.
 static func rat_dark_mage(player_id: int) -> UnitInfo:
 	var unit := _plain_card(player_id, "rat-dark-mage", "Rat Dark Mage", 2)
 	unit.deploy_regions = [Enum.region.STARTING]
-	unit.effects.append(Collection.fire_DR(2, 2))
+	var fire := Collection.fire_DR(2, 2)
+	fire.consequence.add_sticker(ActionSticker.new(ActionSticker.Kind.KINDLE))
+	unit.effects.append(fire)
 	unit.trigger_effects.append(RatRules.reset_on_death())
 	return unit
 
@@ -143,20 +145,20 @@ static func wild_rat(player_id: int) -> UnitInfo:
 		"Friendly unit death triggers activate one additional time"))
 	return unit
 
-## Creates a 2-health Front musketeer with Cannon 1/4 and a friendly reserve recovery choice whenever any enemy dies.
+## One-life Musketeer spends S on Cannon 2/2 and Revives after an enemy dies within two.
 static func rat_musketeer(player_id: int) -> UnitInfo:
-	var unit := _plain_card(player_id, "rat-musketeer", "Rat Musketeer", 2)
+	var unit := _plain_card(player_id, "rat-musketeer", "Rat Musketeer", 1)
 	unit.deploy_regions = [Enum.region.FRONT]
-	unit.effects.append(Collection.cannon_DR(1, 4))
+	unit.effects.append(Collection.cannon_DR(2, 2, false, false, false, true))
 	unit.trigger_effects.append(RatRules.recover_on_enemy_death())
 	return unit
 
-## Creates a 1-health Intermediate thief with Walk 2, Instant Bow 1/1 and one Copy choice whenever it wounds a unit.
+## Thief Walks two for A, fires Instant Bow for S and copies one effect per Wound.
 static func rat_thief(player_id: int) -> UnitInfo:
 	var unit := _plain_card(player_id, "rat-thief", "Rat Thief", 1)
 	unit.deploy_regions = [Enum.region.INTERMEDIATE]
-	unit.effects.append(Collection.movement(2))
-	unit.effects.append(Collection.bow_DR(1, 1, true))
+	unit.effects.append(Collection.movement(2, false, true))
+	unit.effects.append(Collection.bow_DR(1, 1, true, false, false, true))
 	unit.trigger_effects.append(RatRules.copy_on_wound())
 	return unit
 
@@ -174,11 +176,11 @@ static func rat_warrior(player_id: int) -> UnitInfo:
 	unit.trigger_effects.append(RatRules.soul_on_return())
 	return unit
 
-## Creates a 2-health Intermediate Walk-3 pikeman with a live, possibly negative physical bonus equal to the remaining deployment difference.
+## Pikeman Walks two for S and derives physical from the signed deployment difference.
 static func rat_pikeman(player_id: int) -> UnitInfo:
 	var unit := _plain_card(player_id, "rat-pikeman", "Rat Pikeman", 2)
 	unit.deploy_regions = [Enum.region.INTERMEDIATE]
-	unit.effects.append(Collection.movement(3))
+	unit.effects.append(Collection.movement(2, false, false, true))
 	unit.state_effects.append(StateModifier.DeploymentDifference.new())
 	return unit
 
@@ -215,24 +217,24 @@ static func queen_bee(player_id: int) -> UnitInfo:
 
 ## Creates Squirrel King with Fire 1 at range 3; Match supplies his implicit Walk 1.
 ## starter_army() uses this starting-region hero for Player 1 and loads his card art.
-## Displays Red Squirrel King to match PixelLab; retains the squirrel-king identity, Fire/heal rules and snapshot compatibility.
+## Red Squirrel King's Fire pays only self-Stun. Its declaration still heals and default Walk still costs AS.
 static func squirrel_king(player_id: int) -> UnitInfo:
 	var unit := _plain_card(player_id, "squirrel-king", "Red Squirrel King", 4)
 	unit.type = Enum.type.HERO
 	unit.effects.clear()
-	unit.effects.append(Collection.fire_DR(1, 3))
+	unit.effects.append(Collection.fire_DR(1, 3, false, false, false, true))
 	unit.trigger_effects.append(Collection.squirrel_king_kindle_trigger())
 	unit.deploy_regions = [Enum.region.STARTING]
 	return unit
 
-## Creates Mole Artificer with only his reference Bomb 3/2 and Pierce Fire 1/2 actions.
+## Creates Mole Artificer with Bomb 3/3 and Pierce Fire 1/2 actions.
 ## starter_army() uses this starting-region hero for Player 2 and supplies matching card art.
 ## Displays Mole King to match PixelLab; retains mole-artificer identity, Bomb/Fire rules and snapshot compatibility.
 static func mole_artificer(player_id: int) -> UnitInfo:
 	var unit := _plain_card(player_id, "mole-artificer", "Mole King", 4)
 	unit.type = Enum.type.HERO
 	unit.effects.clear()
-	unit.effects.append(Collection.bomb_DR(3, 2))
+	unit.effects.append(Collection.bomb_DR(3, 3))
 	unit.effects.append(Collection.fire_DR(1, 2, false, true))
 	unit.deploy_regions = [Enum.region.STARTING]
 	return unit
@@ -403,7 +405,7 @@ static func spring_temple(player_id: int) -> UnitInfo:
 static func thunder_toad(player_id: int) -> UnitInfo:
 	var unit := _plain_card(player_id, "thunder-toad", "Red Squirrel Climber", 3)
 	unit.effects.clear()
-	unit.effects.append(Collection.stun_DR(1, 1))
+	unit.effects.append(Collection.stun_DR(1, 1, false, true))
 	unit.trigger_effects.append(Collection.thunder_toad_charge_trigger())
 	unit.deploy_regions = [Enum.region.STARTING]
 	return unit
@@ -478,7 +480,7 @@ static func red_squirrel_doctor(player_id: int) -> UnitInfo:
 static func wild_red_squirrel(player_id: int) -> UnitInfo:
 	var unit := _plain_card(player_id, "wild-red-squirrel", "Wild Red Squirrel", 1)
 	unit.deploy_regions = [Enum.region.INTERMEDIATE]
-	unit.effects.append(Collection.movement(3))
+	unit.effects.append(Collection.movement(3, false, false, true))
 	unit.trigger_effects.append(WoodlandRules.bow_on_growth())
 	return unit
 
@@ -539,11 +541,11 @@ static func wild_guinea_pig(player_id: int) -> UnitInfo:
 	unit.trigger_effects.append(WoodlandRules.heal_on_wild_hit())
 	return unit
 
-## Wild Marmot deploys Starting, Walks 2 and Returns another friendly adjacent unit through the standard activity/action policy.
+## Marmot pays S for Walk 1 and Returns an adjacent friend for +2 Mshield.
 static func wild_marmot(player_id: int) -> UnitInfo:
 	var unit := _plain_card(player_id, "wild-marmot", "Wild Marmot", 2)
 	unit.deploy_regions = [Enum.region.STARTING]
-	unit.effects.append(Collection.movement(2))
+	unit.effects.append(Collection.movement(1, false, false, true))
 	unit.effects.append(WildRules.return_friend())
 	return unit
 
@@ -551,7 +553,7 @@ static func wild_marmot(player_id: int) -> UnitInfo:
 static func wild_jerboa(player_id: int) -> UnitInfo:
 	var unit := _plain_card(player_id, "wild-jerboa", "Wild Jerboa", 1)
 	unit.deploy_regions = [Enum.region.INTERMEDIATE]
-	unit.effects.append(Collection.displacement(1, 2, true))
+	unit.effects.append(Collection.displacement(1, 2, true, false, true))
 	unit.trigger_effects.append(WildRules.return_bash_attacker())
 	return unit
 
@@ -580,7 +582,7 @@ static func wild_chinchilla(player_id: int) -> UnitInfo:
 	unit.trigger_effects.append(WildRules.replace_on_death())
 	return unit
 
-## Wild Lemming deploys in opposing Intermediate with three extra ETB Stun, plus normal deployment Stun, and Instant Fire 1 against any deployed enemy.
+## Wild Lemming deploys in opposing Intermediate with ordinary Stun and can pay S to take X Embers from another friend.
 ## Omitted printed range is unlimited; the explicit enemy UNIT query projects into Fire's HEX contract without exposing empty/friendly-only hexes.
 static func wild_lemming(player_id: int) -> UnitInfo:
 	var unit := _plain_card(player_id, "wild-lemming", "Wild Lemming", 2)
@@ -591,7 +593,13 @@ static func wild_lemming(player_id: int) -> UnitInfo:
 	enemy.state = Enum.t_state.DEPLOYED
 	unit.effects.append(Collection.with_action_policy(Effect.ConsequencePhrase.new(Selectors.Self.new(),
 		Verbs.fire(1, true), Selectors.HexOf.new(enemy)), false, false, null, true))
-	unit.trigger_effects.append(WildRules.stun_on_deploy())
+	var spend := Effect.CostPhrase.new(Selectors.Self.new(), Verbs.decrement_choice(),
+		Selectors.PropertyOf.new(SynergyCatalogue.OtherFriends.new(), UnitInfo.EMBER_COUNTER))
+	var gain := SynergyRules.counter(UnitInfo.EMBER_COUNTER, 1)
+	gain.user_params[1] = RuleNumber.paid_amount(1)
+	var transfer := SynergyRules.command(SynergyRules.phrase(gain, Selectors.Self.new(), true), 1, false, spend)
+	transfer.rule_text = "[lb]S[rb] -X Embers from another friend: +X Embers to this unit."
+	unit.effects.append(transfer)
 	return unit
 
 ## Wild Porcupine deploys Starting/Intermediate with Bow 3/1, zero printed Soul, a unit→counter→X harvesting AC and unlimited Soul-to-Stun AC.
@@ -604,7 +612,6 @@ static func wild_porcupine(player_id: int) -> UnitInfo:
 	soul.increment = Enum.p_increment.COUNTER
 	soul.target = Enum.p_target.UNIT
 	unit.props.append(soul)
-	unit.effects.append(Collection.bow_DR(3, 1))
 	unit.effects.append(WildRules.harvest_counters(WoodlandRules.friends()))
 	unit.effects.append(WildRules.stun_with_souls())
 	return unit
@@ -626,7 +633,7 @@ static func wild_mara(player_id: int) -> UnitInfo:
 	unit.trigger_effects.append(WildRules.grow_on_disable(false))
 	return unit
 
-## Tamia deploys Starting with Walk 2 and a normal action converting a chosen non-hero reserve into one remaining deployment.
+## Tamia converts a friendly hand Disable into a deployment without action or self-Stun.
 static func wild_tamia(player_id: int) -> UnitInfo:
 	var unit := _plain_card(player_id, "wild-tamia", "Wild Tamia", 2)
 	unit.deploy_regions = [Enum.region.STARTING]
@@ -638,7 +645,7 @@ static func wild_tamia(player_id: int) -> UnitInfo:
 static func wild_grey_squirrel(player_id: int) -> UnitInfo:
 	var unit := _plain_card(player_id, "wild-grey-squirrel", "Wild Grey Squirrel", 1)
 	unit.deploy_regions = [Enum.region.STARTING, Enum.region.INTERMEDIATE]
-	unit.effects.append(Collection.movement(2))
+	unit.effects.append(Collection.movement(2, false, true))
 	unit.effects.append(WildRules.prepare_bow())
 	return unit
 

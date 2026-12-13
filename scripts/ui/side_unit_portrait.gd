@@ -63,15 +63,16 @@ func setup(owner_unit: UnitInfo, fallback_path: String) -> void:
 	gui_input.connect(_on_gui_input)
 
 ## setup() builds a mouse-transparent deployment stripe beside the unit: Starting dark, Intermediate light, Front grey; multiple regions stack top to bottom.
-## Colors describe printed regions regardless of temporary deployment availability; this never changes target legality.
+## Enemy-side cards use the opposing palette regardless of temporary availability.
 ## The stripe stays fully opaque through both ends, with no edge-fade material.
 func _build_deployment_bar() -> void:
+	var side := 3 - unit.player if unit.deployment_enemy_side else unit.player
 	var colors: PackedColorArray = []
 	for region in [Enum.region.STARTING, Enum.region.INTERMEDIATE, Enum.region.FRONT]:
 		if region not in unit.deploy_regions and Enum.region.ANY not in unit.deploy_regions: continue
 		match region:
-			Enum.region.STARTING: colors.append(Color("#b91c1c") if unit.player == 1 else Color("#1d4ed8"))
-			Enum.region.INTERMEDIATE: colors.append(Color("#f87171") if unit.player == 1 else Color("#60a5fa"))
+			Enum.region.STARTING: colors.append(Color("#b91c1c") if side == 1 else Color("#1d4ed8"))
+			Enum.region.INTERMEDIATE: colors.append(Color("#f87171") if side == 1 else Color("#60a5fa"))
 			Enum.region.FRONT: colors.append(Color("#cbd5e1"))
 	if colors.is_empty(): return
 	var gradient := Gradient.new()

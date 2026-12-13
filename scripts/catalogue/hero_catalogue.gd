@@ -30,20 +30,20 @@ static func other_friends(radius: int, adjacent: bool = false, troops: bool = fa
 	var area := DistanceSelector.new(radius) if adjacent else DistanceSelector.within(radius)
 	return Selectors.UnitsOn.new(area).where(query)
 
-## King uses default Walk 1, reloads an adjacent friend, and protects loaded adjacent friends.
+## King uses default Walk 1, reloads an adjacent friend, and protects all loaded friends.
 static func grey_squirrel_king(owner: int) -> UnitInfo:
 	var unit := hero(owner, "grey-squirrel-king", "Grey Squirrel King", 5, 1)
 	unit.effects[0].implicit = true
 	unit.effects.append(SynergyRules.command(SynergyRules.phrase(
 		SynergyRules.counter(UnitInfo.PROJECTILE_COUNTER, 1), other_friends(1, true))))
 	unit.effects.append(SynergyCatalogue.shield(2, 2))
-	unit.continuous_effects.append(ContinuousEffect.have(other_friends(1, true),
-		[Contribution.modifiers(1, 0)], null, Loaded.new(), "Adjacent friends with projectiles: +1 physical"))
+	unit.continuous_effects.append(ContinuousEffect.have(WoodlandRules.friends(),
+		[Contribution.modifiers(1, 0)], null, Loaded.new(), "Friends with projectiles: +1 physical"))
 	return unit
 
 ## Recipient-bound ammunition predicate; CounterAtLeast tests SELF, so this reads the aura recipient explicitly.
 class Loaded extends Condition:
-	## Live physical reads lose this bonus as soon as the recipient spends its last Projectile or leaves range.
+	## Live physical reads lose this bonus as soon as the recipient spends its last Projectile or leaves play.
 	func test(ctx: RuleContext) -> bool:
 		if ctx == null or ctx.recipient == null: return false
 		var unit := Match.get_unit(ctx.recipient.id)
@@ -76,7 +76,7 @@ class NearbySacrifice extends Condition:
 		if Match.get_hex(last_hex) == null: return false
 		return DistanceSelector.hex_distance(Match.get_hex(source.ihx).coordinate, Match.get_hex(last_hex).coordinate) <= 2
 
-## Matriarch heals another friend and gains consumed protection from nearby sacrifices; wounded support is a live aura.
+## Matriarch heals another friend and gains consumed protection from nearby sacrifices; wounded support covers all friends including the Queen.
 static func marmot_queen(owner: int) -> UnitInfo:
 	var unit := hero(owner, "marmot-queen", "Marmot Queen", 6, 1)
 	unit.effects.append(SynergyRules.command(SynergyRules.phrase(Verbs.mend(2, 2), other_friends(2))))
@@ -85,7 +85,7 @@ static func marmot_queen(owner: int) -> UnitInfo:
 		SynergyRules.phrase(Verbs.mshield(1), Selectors.Self.new(), true)])
 	unit.trigger_effects.append(SynergyRules.observe(&"sacrifice", QuerySelector.new(), QuerySelector.new(),
 		protection, NearbySacrifice.new()))
-	unit.continuous_effects.append(ContinuousEffect.have(other_friends(1, true),
+	unit.continuous_effects.append(ContinuousEffect.have(WoodlandRules.friends(),
 		[Contribution.modifiers(0, 1)], Condition.Wounded.new(), null,
-		"While wounded, adjacent friends: +1 magical"))
+		"While wounded, all friends: +1 magical"))
 	return unit

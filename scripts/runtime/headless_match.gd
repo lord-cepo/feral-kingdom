@@ -1,19 +1,23 @@
 class_name HeadlessMatch
 extends RefCounted
 
+const Opening = preload("res://scripts/runtime/opening.gd")
+
 const SimulationSnapshot = preload("res://scripts/runtime/simulation_snapshot.gd")
 const SAMPLE_ATTEMPTS := 8
 
-## Starts a fresh offline match for the headless driver using the normal map and army setup.
+## Starts a fresh offline match for the headless driver using the normal map and free opening trio.
 ## Each driver owns the Match autoload for one game at a time. Pass fresh units for each setup.
-func start(units: Array[UnitInfo], actions: int, deployments: int) -> bool:
+## Replay drivers supply the recorded tie winner. Only pre-formation traces use legacy setup.
+func start(units: Array[UnitInfo], actions: int, deployments: int, tie := 0, legacy := false) -> bool:
 	if NetworkSession.online: return false
 	var regions := RegionMap.new()
 	regions._generate_hex_grid()
 	regions.free()
 	Match.rules_runner.trigger_acknowledgements_enabled = false
 	Match.rules_runner.presentation_busy_query = Callable()
-	return Match.start_local_match(units, actions, deployments)
+	if not legacy and not Opening.fill(units, Match.map): return false
+	return Match.start_local_match(units, actions, deployments, tie)
 
 
 ## Captures a settled Action boundary for a headless policy. A null result

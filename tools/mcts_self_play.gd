@@ -28,25 +28,25 @@ func _ready() -> void:
 	_generate.call_deferred()
 
 
-## Builds one of the four three-card armies used by the benchmark and diverse self-play modes.
+## Builds legal three-card openings. Rat Thief replaces Mole Miner, which needs enemy territory under friendly control.
 func _roster(identifier: int, owner: int) -> Array[UnitInfo]:
 	match identifier:
 		0: return [CardCatalogue.squirrel_king(owner), CardCatalogue.reed_archer(owner), CardCatalogue.walnut_crab(owner)]
 		1: return [CardCatalogue.mole_artificer(owner), CardCatalogue.thunder_toad(owner), CardCatalogue.pine_processionary(owner)]
 		2: return [CardCatalogue.queen_bee(owner), CardCatalogue.rat_musketeer(owner), CardCatalogue.rat_thief(owner)]
-		_: return [CardCatalogue.squirrel_king(owner), CardCatalogue.mole_miner(owner), CardCatalogue.wild_beaver(owner)]
+		_: return [CardCatalogue.squirrel_king(owner), CardCatalogue.rat_thief(owner), CardCatalogue.wild_beaver(owner)]
 
 
 ## Starts one self-play or benchmark game with the preset armies or the full playable catalogue.
 ## _play calls this once; simulation restores reuse this game's catalogue and map.
-func _start_game(full_army: bool) -> Dictionary:
+func _start_game(full_army: bool, tie: int) -> Dictionary:
 	var army: Array[UnitInfo]
 	if full_army:
 		army = CardCatalogue.starter_army()
 	else:
 		army = _roster(roster_ids[0], 1)
 		army.append_array(_roster(roster_ids[1], 2))
-	if not harness.start(army, 1, 8):
+	if not harness.start(army, 1, 8, tie):
 		rejected = true
 		return {}
 	return harness.decision()
@@ -170,6 +170,7 @@ func _features(owner: int, diverse: bool) -> Array:
 ## interval counts eligible decisions owned by the search seat, including its first.
 ## Guided games rank exposure before UCT expands a root and use the first
 ## ranked choice between searches, including at target and supported cost pickers.
+## Paired games share a seeded opening draw. Record it for Watch Games.
 func _play(seed_value: int, budget: int, search_interval: int, mode: String, sampled: bool, guided: bool) -> Dictionary:
 	checkpoint = null
 	suffix.clear()
@@ -202,7 +203,8 @@ func _play(seed_value: int, budget: int, search_interval: int, mode: String, sam
 	var policy_rng := RandomNumberGenerator.new()
 	policy_rng.seed = play_seed
 	search.rng.seed = play_seed
-	var current := _start_game(full_army)
+	var tie := 1 + (str(play_seed).sha256_text().left(6).hex_to_int() & 1)
+	var current := _start_game(full_army, tie)
 	var replay_steps: Array[Dictionary] = []
 	var army_sizes: Array[int] = [0, 0]
 	if not rejected:
@@ -330,7 +332,7 @@ func _play(seed_value: int, budget: int, search_interval: int, mode: String, sam
 		"evidence_fallbacks": evidence_fallbacks, "minimum_advantage": minimum_advantage,
 		"opening_exploration": opening_exploration,
 		"mode": mode,
-		"replay_steps": replay_steps,
+		"opening_draw": tie, "replay_steps": replay_steps,
 		"rejected": rejected, "rows": rows if victor != 0 else []}
 
 

@@ -23,8 +23,6 @@ const SEQUENCE_NAMES := {
 	"choose_bashing/return_two_bashing": "Double return",
 	"choose_upgrade_unit/upgrade_ability": "Upgrade",
 	"choose_counter/transfer_counter": "Transfer counters",
-	"up_life/shield": "Life / Shield",
-	"shield/flee": "Shield / Flee",
 }
 const EVENT_NAMES := {
 	&"bomb_defuse": "Defuse", &"bomb_hit": "Blast", &"gain_region": "Control",
@@ -32,12 +30,12 @@ const EVENT_NAMES := {
 	&"patk": "Physical", &"ratk": "Ranged",
 }
 
-## HexCell uses the same rows for ordinary and Bash hexes. When a fired cue would be hidden, show it first.
+## Ordinary and Bash hexes hide unchanged Walk 1 and prioritize fired cues.
 static func rows(unit: UnitInfo, limit: int, highlighted: Array = []) -> PackedStringArray:
 	var labels := PackedStringArray()
 	if limit <= 0: return labels
 	for effect in unit.effects:
-		if effect != null and not effect.implicit: labels.append(effect_label(effect, unit))
+		if effect != null and not EffectText.hidden_walk(effect, unit): labels.append(effect_label(effect, unit))
 	for effect in unit.trigger_effects:
 		if effect == null: continue
 		var label := effect_label(effect, unit)
@@ -63,11 +61,12 @@ static func rows(unit: UnitInfo, limit: int, highlighted: Array = []) -> PackedS
 		labels.append("%d more" % hidden)
 	return labels.slice(0, limit)
 
-## Builds one label per activated or triggered effect from its verbs, selectors, and event pattern.
+## Activated labels include the command cost. Triggered labels retain their event cue.
 static func effect_label(effect: Effect, unit: UnitInfo) -> String:
 	var label := "Ability"
 	if effect.consequence is Effect.ConsequencePhrase:
 		label = _phrase_label(effect.consequence, unit, effect.event != null)
+		if effect.consequence.verb.name == &"double_counters": label = "-1 Soul: Double counters"
 		if effect.consequence.verb.name == &"grant_next_fire":
 			var resource := _paid_counter(effect.cost)
 			if not resource.is_empty(): label = resource + ": " + label
@@ -75,8 +74,13 @@ static func effect_label(effect: Effect, unit: UnitInfo) -> String:
 		label = _sequence_label(effect.consequence, unit)
 		if effect.cost is Effect.CostPhrase and effect.cost.verb.name == &"sacrifice":
 			label = "Sacrifice:" + label
-	if effect.event == null: return label
+	if effect.event == null: return EffectText.with_cost_marker(effect, label)
 	var event := effect.event.observed_action
+	if event == &"bash" and effect.event.stage == &"target":
+		if effect.event.target is Selectors.Self: return "Endure: " + label
+		return "Charge: " + label
+	if event == &"enter_and_control": return "Entry + control: " + label
+	if event == &"cannon_target": return "Cannon: " + label
 	if event.is_empty() and effect.event.observes_attack_declaration: event = &"atk"
 	var icon_key := &"heart" if event == &"life_increase" else event
 	var cue := GameIcons.bb(icon_key, unit.player, 30)
@@ -85,17 +89,17 @@ static func effect_label(effect: Effect, unit: UnitInfo) -> String:
 	if label.contains(" ") and not (label.begins_with("+") or label.begins_with("-")): return label
 	return "%s:%s" % [EVENT_NAMES.get(event, EffectText._plain(event)), label]
 
-## Sticker grants name the counter consumed by their fixed payment, including a payment inside a bundle.
+## Sticker grants show the signed counter spend even inside a bundle.
 static func _paid_counter(cost: RefCounted) -> String:
 	if cost is Effect.CostPhrase and cost.verb.name == &"decrement" and cost.target is Selectors.PropertyOf:
-		return EffectText._plain(cost.target.key)
+		return "-%d %s" % [cost.verb.user_params[0], EffectText._plain(cost.target.key)]
 	if cost is Effect.CostBundle:
 		for phrase in cost.phrases:
 			var resource := _paid_counter(phrase)
 			if not resource.is_empty(): return resource
 	return ""
 
-## Uses names for multi-step choices and combines paired modifiers or board symbols when both fit.
+## Multi-step labels use the same signed protection icons as single steps.
 static func _sequence_label(sequence: Effect.ConsequenceSequence, unit: UnitInfo) -> String:
 	var names := PackedStringArray()
 	for phrase in sequence.phrases: names.append(phrase.verb.name)
@@ -107,6 +111,8 @@ static func _sequence_label(sequence: Effect.ConsequenceSequence, unit: UnitInfo
 					and second.target is Selectors.PropertyOf and second.target.key == UnitInfo.MAGICAL_COUNTER:
 				return EffectText._modifiers(first.verb.user_params[0], second.verb.user_params[0])
 			return "Shift counters"
+		"up_life/shield": return "Life / " + _phrase_label(sequence.phrases[1], unit, true)
+		"shield/flee": return _phrase_label(sequence.phrases[0], unit, true) + " / Flee"
 		"shield/mshield":
 			return _phrase_label(sequence.phrases[0], unit, true) + "/" + _phrase_label(sequence.phrases[1], unit, true)
 		"bomb_throw/flee":
@@ -153,15 +159,19 @@ static func _phrase_label(phrase: Effect.ConsequencePhrase, unit: UnitInfo, trig
 		return _numeric_label(phrase, unit, triggered)
 	return "Special ability"
 
-## Pairs live action values with their icon and range; triggered Shield/Mshield rows display a signed counter gain.
+## Both commanded and triggered protection rows show a signed counter gain.
+## Retain the printed X for a paid variable reach before the command has an execution.
 static func _numeric_label(phrase: Effect.ConsequencePhrase, unit: UnitInfo, triggered: bool) -> String:
 	var name := phrase.verb.name
 	var params := phrase.verb.user_params
 	var values := EffectText._values(phrase, unit)
 	var symbol := EffectText._qualifiers(phrase) + _icon(name, unit)
+	if name == &"bow" and phrase.target is Selectors.HexOf and phrase.target.input is Selectors.Reference and phrase.target.input.anchor == Selectors.Anchor.EVENT_SUBJECT:
+		return str(values[0]) + symbol
+	if name == &"cannon" and params[1] is RuleNumber: return params[0].symbol + symbol + params[1].symbol
 	if values.is_empty(): return symbol
 	var amount: String = params[0].symbol if params[0] is RuleNumber else EffectText.action_value(values[0], int(params[0]))
-	if triggered and name in [&"shield", &"mshield"]: amount = "+" + amount
+	if name in [&"shield", &"mshield"]: amount = "+" + amount
 	if name in [&"move", &"fly"]: return symbol + amount
 	var radius := EffectText.selector_range(phrase.target)
 	if name == &"fire" and radius >= 0:
@@ -173,15 +183,14 @@ static func _numeric_label(phrase: Effect.ConsequencePhrase, unit: UnitInfo, tri
 		return amount + symbol + EffectText.action_value(values[1], int(params[1]))
 	return amount + symbol
 
-## Counter operations use a resource name and distinguish symbolic, paid and fixed amounts.
-static func _counter_label(key: Variant, amount: Variant, triggered: bool) -> String:
-	if key is RuleBinding: return "Paid counter"
+## Counter deltas always retain their sign, including single Soul and protection gains.
+static func _counter_label(key: Variant, amount: Variant, _triggered: bool) -> String:
+	if key is RuleBinding: return "+1 paid kind"
 	var label := String(key).replace("_", " ").capitalize()
 	match key:
-		UnitInfo.TEMP_PHYSICAL_COUNTER: label = "Shield"
-		UnitInfo.TEMP_MAGICAL_COUNTER: label = "Mshield"
-	if triggered and amount is int and amount == 1 and key == &"Soul": return "Soul"
-	return EffectText._signed_parameter(amount) + " " + label if not label.contains(" ") else label
+		UnitInfo.TEMP_PHYSICAL_COUNTER: label = GameIcons.bb(&"shield", 1, 30)
+		UnitInfo.TEMP_MAGICAL_COUNTER: label = GameIcons.bb(&"mshield", 1, 30)
+	return EffectText._signed_parameter(amount) + " " + label
 
 ## Numeric grants retain the shared signed damage/range notation, with a symbol identifying the upgraded family.
 static func _upgrade_label(family: StringName, values: Array, unit: UnitInfo) -> String:
@@ -219,7 +228,7 @@ static func _aura_label(output: Contribution, unit: UnitInfo) -> String:
 static func _passive_label(key: StringName) -> String:
 	match key:
 		&"enemy_control_deploy": return "Enemy deploy"
-		&"must_bash": return "Must Bash"
+		&"must_bash": return "Must Charge"
 	var label := EffectText._plain(key)
 	return label if label.get_slice_count(" ") <= 2 else "Passive"
 

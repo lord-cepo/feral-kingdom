@@ -3,40 +3,35 @@ class_name WildRules
 extends RefCounted
 
 ## Mara observes the disabled card's ownership after it enters defeated, never a deployed-only target query or the disabling actor's owner.
-## Each friendly Disable permanently raises Mara's own Cannon damage; enemy Disable raises its own current/maximum life instead.
+## Each friendly Disable permanently raises Mara's own Cannon damage and range. enemy Disable raises its own current/maximum life instead.
 static func grow_on_disable(friendly: bool) -> Effect:
 	var disabled := QuerySelector.new()
 	disabled.relative_owner = Enum.YOU if friendly else Enum.OPP
 	var event := Effect.EventPhrase.observe(&"disable", QuerySelector.new(), disabled)
-	var gain := Verbs.upgrade_cannon(1, 0) if friendly else Verbs.up_life(1, 1)
+	var gain := Verbs.upgrade_cannon(1, 1) if friendly else Verbs.up_life(1, 1)
 	return Effect.on_event(event, Effect.ConsequencePhrase.new(Selectors.Self.new(), gain,
 		Selectors.Self.new(), Effect.Phrase.TargetMode.ALL))
 
-## Tamia pays normal activity/action, chooses one friendly non-hero in hand to Disable, then grants its owner one remaining deployment.
-## The ordered sequence keeps Disable distinct from Die/Return and grants no action refund; no legal hand recipient means no available command.
+## Disable one friendly hand card as the only cost. The owner gains a deployment after payment followups.
 static func disable_for_deployment() -> Effect:
-	var hand := QuerySelector.new()
-	hand.relative_owner = Enum.YOU
-	hand.state = Enum.t_state.UNDEPLOYED
-	hand.excluded_type = Enum.type.HERO
 	var owner := QuerySelector.new(TargetRef.Kind.PLAYER)
 	owner.relative_owner = Enum.YOU
-	return Effect.new(Collection.action_cost(), null, Effect.ConsequenceSequence.new([
-		Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.disable(), hand),
-		Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.grant_deployments(1), owner, Effect.Phrase.TargetMode.ALL)]))
+	var cost := AdventurerRules.disable_cost()
+	cost.target.excluded_type = Enum.type.HERO
+	return SynergyRules.command(SynergyRules.phrase(Verbs.grant_deployments(1), owner, true), 0, false, cost)
 
-## Grey Squirrel pays activity but no player action to give one exact-distance-one friend +1 Bow damage through the current turn's End cleanup.
+## Grey Squirrel pays activity but no player action to give one adjacent friend +1 Bow damage and range through the current turn's End cleanup.
 ## Recipient-bound TimedGrant survives source departure, affects captured Bow values, and expires after End followups; it is not a permanent counter.
 static func prepare_bow() -> Effect:
 	var adjacent := Selectors.UnitsOn.new(DistanceSelector.new(1)).where(WoodlandRules.friends())
-	return Collection.grant_action_values(&"bow", [1, 0], adjacent, false, true)
+	return Collection.grant_action_values(&"bow", [1, 1], adjacent, false, true)
 
-## Marmot's normal action selects a friendly UNIT at exactly distance one; adjacency excludes SELF and its entire distance-zero hex.
+## Returning an adjacent friend pays for two Mshield on the Marmot without spending activity.
 static func return_friend() -> Effect:
-	var friends := QuerySelector.new()
-	friends.relative_owner = Enum.YOU
-	var targets := Selectors.UnitsOn.new(DistanceSelector.new(1)).where(friends)
-	return Collection.with_action_policy(Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.return_to_hand(), targets))
+	var verb := Verbs.return_to_hand()
+	verb.atomic_cost = true
+	var cost := Effect.CostPhrase.new(Selectors.Self.new(), verb, SynergyRules.friends_within(1, true))
+	return SynergyRules.command(SynergyRules.phrase(Verbs.mshield(2), Selectors.Self.new(), true), 0, false, cost)
 
 ## Dormouse's Deploy trigger chooses exactly one adjacent unit of either owner; the event subject must be SELF.
 ## Exact distance one excludes the deploying card and every occupant on its own hex; no activity cost accompanies Deploy.
@@ -52,8 +47,10 @@ static func return_bash_attacker() -> Effect:
 	enemy.relative_owner = Enum.OPP
 	var attacked := Effect.EventPhrase.observe(&"bash", enemy, Selectors.Self.new(),
 		TargetRef.Kind.UNIT, TargetRef.Kind.UNIT, &"target")
-	return Effect.on_event(attacked, Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.return_to_hand(),
+	var response := Effect.on_event(attacked, Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.return_to_hand(),
 		Selectors.Reference.new(Selectors.Anchor.EVENT_SUBJECT), Effect.Phrase.TargetMode.ALL))
+	response.rule_text = "This unit Endures: Return the attacker."
+	return response
 
 ## Chinchilla's own Deploy grants one remaining deployment to its owner, never an action or automatic placement.
 static func deployment_on_deploy() -> Effect:
@@ -79,14 +76,12 @@ static func grow_on_received_hit() -> Effect:
 static func replace_on_death() -> Effect:
 	var death := Effect.EventPhrase.observe(&"die", Selectors.Self.new(), QuerySelector.new(TargetRef.Kind.HEX),
 		TargetRef.Kind.UNIT, TargetRef.Kind.HEX)
-	return Effect.on_event(death, Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.return_and_deploy(), WoodlandRules.friends()))
+	var effect := Effect.on_event(death, Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.return_and_deploy(), WoodlandRules.friends()))
+	effect.policy = Effect.Policy.OPTIONAL
+	effect.rule_text = "This unit dies: you may Return a friend, then deploy this unit on that friend's former hex."
+	return effect
 
-## Lemming's own Deploy adds three extra Stun on top of the normal deployment counter, preserving other stored counters and inactivity.
-static func stun_on_deploy() -> Effect:
-	var deployed := Effect.EventPhrase.observe(&"deploy", Selectors.Self.new(), QuerySelector.new(TargetRef.Kind.HEX),
-		TargetRef.Kind.UNIT, TargetRef.Kind.HEX)
-	return Effect.on_event(deployed, Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.change_counter(3),
-		Selectors.PropertyOf.new(Selectors.Self.new(), UnitInfo.STUN_COUNTER), Effect.Phrase.TargetMode.ALL))
+
 
 ## Porcupine collects one friendly UNIT, a positive stored counter PROPERTY on that unit, then X, and ordinary activity before committing atomically.
 ## The paid counter amount at cost_1 grants exactly X Soul; definitions retain neither the chosen host nor amount.

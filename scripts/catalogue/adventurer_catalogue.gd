@@ -48,7 +48,7 @@ static func marmot_berserker(owner: int) -> UnitInfo:
 	unit.effects.append(SynergyCatalogue.shield(2, 0))
 	return unit
 
-## Rogue deploys on the opponent's Intermediate side and pays one exact counter kind for each independent command.
+## Rogue steals with A, defeats with AS and uses a separate self-Stun-only Walk 1.
 static func dormouse_rogue(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "dormouse-rogue", "Dormouse Rogue", 2, [Enum.region.INTERMEDIATE])
 	unit.deployment_enemy_side = true
@@ -57,47 +57,48 @@ static func dormouse_rogue(owner: int) -> UnitInfo:
 		TargetRef.Kind.UNIT, TargetRef.Kind.UNIT)
 	unit.effects.append(SynergyRules.command(SynergyRules.phrase(defeat, AdventurerRules.enemies()), 1, true,
 		AdventurerRules.counter_cost(Selectors.Self.new())))
+	unit.effects.append(Collection.movement(1, false, false, true))
 	return unit
 
-## Ranger's printed Pierce applies only to Bow; magical protection targets a friend within one.
+## Ranger's printed Pierce applies only to Bow; magical protection targets a friend within two.
 static func flying_squirrel_ranger(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "flying-squirrel-ranger", "Flying Squirrel Ranger", 2, [Enum.region.INTERMEDIATE])
 	unit.effects.append(Collection.bow_DR(1, 3, false, true))
-	unit.effects.append(SynergyRules.command(SynergyRules.phrase(Verbs.mshield(1), SynergyRules.friends_within(1))))
+	unit.effects.append(SynergyRules.command(SynergyRules.phrase(Verbs.mshield(1), SynergyRules.friends_within(2))))
 	return unit
 
 ## Hunter's printed control strengthens its region; counter payment chooses an adjacent friend before unrestricted-owner Reset within two.
 static func tamia_hunter(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "tamia-hunter", "Tamia Hunter", 2, [Enum.region.STARTING])
 	unit.control_bonus = 2
-	unit.effects.append(SynergyRules.command(SynergyRules.phrase(Verbs.reset_unit(), DistanceSelector.within(2)), 1, true,
+	unit.effects.append(SynergyRules.command(SynergyRules.phrase(Verbs.reset_unit(), DistanceSelector.within(2)), 1, false,
 		AdventurerRules.counter_cost(SynergyRules.friends_within(1, true))))
 	return unit
 
 ## Scout's [A] Walk is Tireless and its live action allowance follows enemy Starting geography, without requiring control.
 static func jerboa_scout(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "jerboa-scout", "Jerboa Scout", 1, [Enum.region.STARTING])
-	unit.effects.append(Collection.movement(2, false, true))
+	unit.effects.append(Collection.movement(1, false, true))
 	unit.continuous_effects.append(ContinuousEffect.while_self(AdventurerRules.EnemyStarting.new(),
 		[Contribution.player_actions(1)], "+1 action while on enemy Starting"))
 	return unit
 
-## Witch trades one friendly Ember for permanent Fire damage; the paid Ember never also powers that Fire.
+## The Witch upgrades her range-three Fire with one friendly Ember and no action or activity.
 static func dormouse_witch(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "dormouse-witch", "Dormouse Witch", 2, [Enum.region.INTERMEDIATE])
 	unit.effects.append(Collection.movement(2, true))
-	unit.effects.append(Collection.fire_DR(1, 2))
+	unit.effects.append(Collection.fire_DR(1, 3))
 	var payment := Effect.CostPhrase.new(Selectors.Self.new(), Verbs.decrement(1),
 		Selectors.PropertyOf.new(WoodlandRules.friends(), UnitInfo.EMBER_COUNTER))
 	var upgrade := Effect.Verb.new(&"upgrade_fire", AdventurerRules.upgrade_fire, AdventurerRules.can_upgrade_fire,
 		TargetRef.Kind.UNIT, TargetRef.Kind.UNIT)
-	unit.effects.append(SynergyRules.command(SynergyRules.phrase(upgrade, Selectors.Self.new(), true), 1, true, payment))
+	unit.effects.append(SynergyRules.command(SynergyRules.phrase(upgrade, Selectors.Self.new(), true), 0, false, payment))
 	return unit
 
 ## Warlock's action-free three-Stun command disables one friendly hand card atomically, then Revives a friendly defeated card.
 static func rat_warlock(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "rat-warlock", "Rat Warlock", 1, [Enum.region.INTERMEDIATE, Enum.region.FRONT])
-	unit.effects.append(Collection.stun_DR(1, 2))
+	unit.effects.append(Collection.stun_DR(1, 2, false, true))
 	unit.effects.append(SynergyRules.command(SynergyRules.phrase(Verbs.revive(), AdventurerRules.friendly_zone(Enum.t_state.DEFEATED)),
 		3, false, AdventurerRules.disable_cost()))
 	return unit
@@ -107,18 +108,18 @@ static func red_squirrel_druid(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "red-squirrel-druid", "Red Squirrel Druid", 2, [Enum.region.INTERMEDIATE])
 	SynergyRules.resource(unit, &"Soul")
 	unit.effects.append(SynergyRules.command(SynergyRules.phrase(Verbs.up_life(0, 1), Selectors.Self.new(), true),
-		1, true, SynergyRules.spend(&"Soul", 1)))
+		0, false, SynergyRules.spend(&"Soul", 1)))
 	unit.state_effects.append(AdventurerRules.MaximumLife.new())
 	return unit
 
-## Alchemist earns one Soul per positive friendly Ember addition, regardless of amount, and spends three on Instant Fire.
+## Alchemist earns one Soul per positive friendly Ember addition, regardless of amount, and pays only one Soul for Instant Fire.
 static func chinchilla_alchemist(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "chinchilla-alchemist", "Chinchilla Alchemist", 1, [Enum.region.STARTING])
 	SynergyRules.resource(unit, &"Soul")
 	unit.trigger_effects.append(SynergyCatalogue.award_on(&"ember_added", &"Soul", 1, QuerySelector.new(), WoodlandRules.friends(),
 		null, Condition.EventPositive.new(&"amount")))
 	unit.effects.append(SynergyRules.command(SynergyRules.phrase(Verbs.fire(1, true), DistanceSelector.within(3)),
-		1, true, SynergyRules.spend(&"Soul", 3)))
+		0, false, SynergyRules.spend(&"Soul", 1)))
 	return unit
 
 ## Monk's two ordinary protection commands reach any deployed friend, including SELF, with no printed range cap.
@@ -128,30 +129,31 @@ static func marmot_monk(owner: int) -> UnitInfo:
 	unit.effects.append(SynergyRules.command(SynergyRules.phrase(Verbs.mshield(1), WoodlandRules.friends())))
 	return unit
 
-## Healer preserves ordinary Walk and Mend costs; Mend range and ownership share the standard resolver.
+## Walk costs S and Mend costs A. Mend preserves normal range, injury and ownership checks.
 static func lemming_healer(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "lemming-healer", "Lemming Healer", 2, [Enum.region.STARTING, Enum.region.INTERMEDIATE])
-	unit.effects.append(Collection.movement(2))
-	unit.effects.append(Collection.mend_DR(1, 2))
+	unit.effects.append(Collection.movement(2, false, false, true))
+	unit.effects.append(Collection.mend_DR(1, 2, true))
 	return unit
 
 ## Bard deploys on the opposing Intermediate side and grants Bow damage to every adjacent unit of either owner.
 static func tamia_bard(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "tamia-bard", "Tamia Bard", 1, [Enum.region.INTERMEDIATE])
 	unit.deployment_enemy_side = true
-	unit.effects.append(Collection.displacement(1, 2))
+	unit.effects.append(Collection.displacement(1, 2, false, false, true))
 	unit.continuous_effects.append(ContinuousEffect.have(Selectors.UnitsOn.new(DistanceSelector.new(1)),
 		[Contribution.bow_values(1, 0)], null, null, "Adjacent units: +1 Bow damage"))
 	return unit
 
-## Jester captures only a new enemy control transition in its current region; its Instant Bow retains a normal target choice.
+## Only an enemy entering and taking control of this region triggers a delayed piercing Bow at that entrant.
 static func jerboa_jester(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "jerboa-jester", "Jerboa Jester", 2, [Enum.region.INTERMEDIATE])
 	unit.effects.append(Collection.displacement(1, 3, true))
-	var enemy := QuerySelector.new(TargetRef.Kind.PLAYER)
-	enemy.relative_owner = Enum.OPP
-	var event := Effect.EventPhrase.observe(&"gain_region", enemy, QuerySelector.new(TargetRef.Kind.HEX), TargetRef.Kind.PLAYER, TargetRef.Kind.HEX)
-	unit.trigger_effects.append(Effect.on_event(event, SynergyRules.phrase(Verbs.bow(2, 2, true), Selectors.BowTargets.new(2)), AdventurerRules.OwnRegion.new()))
+	var event := Effect.EventPhrase.observe(&"enter_and_control", AdventurerRules.enemies(),
+		QuerySelector.new(TargetRef.Kind.HEX), TargetRef.Kind.UNIT, TargetRef.Kind.HEX)
+	var entrant := Selectors.Reference.new(Selectors.Anchor.EVENT_SUBJECT)
+	var shot := SynergyRules.phrase(Verbs.bow(3, 0x7fffffff, false, true), Selectors.HexOf.new(entrant), true)
+	unit.trigger_effects.append(Effect.on_event(event, shot, AdventurerRules.OwnRegion.new()))
 	return unit
 
 ## Pirate's printed Fast uses the existing Bash policy; [A] Walk pays a player action without activity.

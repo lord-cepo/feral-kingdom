@@ -308,6 +308,7 @@ static func _finish_unit_move(source: TargetRef, target: TargetRef, movement: St
 	var origin_hex := unit.ihx
 	var origin_control := ControlResolver.region_owner(Match.get_hex(origin_hex))
 	var forced := instigator != null and not instigator.same(source)
+	var previous_owner := ControlResolver.region_owner(Match.get_hex(target.id))
 	unit.ihx = target.id
 	if forced: unit.last_displaced_turn = Match.turn_number
 	cancel_dodged_bashes(source.id)
@@ -322,7 +323,7 @@ static func _finish_unit_move(source: TargetRef, target: TargetRef, movement: St
 		details["instigator"] = instigator
 	var occurrence := &"shifted" if forced else (&"relocate" if movement == &"relocate" else &"move")
 	Match.action_event.emit(EffectEvent.new(occurrence, source, target, details))
-	Match.refresh_control()
+	Match.refresh_after_entry(source, origin_hex, previous_owner)
 	Match.state_changed.emit()
 
 ## Queues Gore contacts and gives any landing Bash its captured board origin before releasing followups.
@@ -350,12 +351,13 @@ static func _apply_declare_gore(source: TargetRef, target: TargetRef, amount: in
 			attack.target_unit_id = occupant.id
 			attack.amount = amount
 			Match.pending_gore_attacks.append(attack)
+	var previous_owner := ControlResolver.region_owner(Match.get_hex(target.id))
 	Match.get_unit(source.id).ihx = target.id
 	cancel_dodged_bashes(source.id)
 	var landing := Match.occupants(target.id).filter(func(unit: TargetRef) -> bool: return unit.id != source.id)
 	if not landing.is_empty(): _create_bash(source.id, landing[0].id, target.id, original_hex)
 	Match.action_event.emit(occurrence)
-	Match.refresh_control()
+	Match.refresh_after_entry(source, original_hex, previous_owner)
 	Match.state_changed.emit()
 	return true
 
@@ -395,6 +397,7 @@ static func _apply_displace(source: TargetRef, target: TargetRef, distance: int,
 	var occupant := Match.occupants(destination).filter(func(unit: TargetRef) -> bool: return unit.id != target.id)
 	var old_hex := target.hex_id()
 	var origin_control := ControlResolver.region_owner(Match.get_hex(old_hex))
+	var previous_owner := ControlResolver.region_owner(Match.get_hex(destination))
 	Match.get_unit(target.id).ihx = destination
 	Match.get_unit(target.id).last_displaced_turn = Match.turn_number
 	cancel_dodged_bashes(target.id)
@@ -405,7 +408,7 @@ static func _apply_displace(source: TargetRef, target: TargetRef, distance: int,
 	if destination != old_hex:
 		Match.action_event.emit(EffectEvent.new(&"shifted", target, TargetRef.hex(destination),
 			{"origin_hex": old_hex, "destination_hex": destination, "instigator": source, "cause": &"pull" if pull else &"push"}))
-	Match.refresh_control()
+	Match.refresh_after_entry(target, old_hex, previous_owner)
 	Match.state_changed.emit()
 	return true
 
@@ -482,6 +485,7 @@ static func declare_cannon(source: TargetRef, target: TargetRef, amount: int, ra
 
 ## Implements declare_cannon inside its public wrapper's mutation boundary.
 ## Captured followups run only after this operation finishes its cleanup.
+## Each occupant on the declared line is targeted once before any reaction can move it.
 static func _apply_declare_cannon(source: TargetRef, target: TargetRef, amount: int, range: int,
 		instant: bool, pierce: bool, action_free: bool = false) -> bool:
 	if not can_cannon(source, target, amount, range, action_free): return false
@@ -493,6 +497,10 @@ static func _apply_declare_cannon(source: TargetRef, target: TargetRef, amount: 
 	var declaration := EffectEvent.new(&"cannon", source, target,
 		{"amount": amount, "pierce": pierce, "line": line.duplicate()}, &"target")
 	Match.action_event.emit(declaration)
+	for hex_id in line:
+		for recipient in Match.occupants(hex_id):
+			Match.action_event.emit(EffectEvent.new(&"cannon_target", source, recipient,
+				{"declaration_id": declaration.occurrence_id, "hex": hex_id}, &"target"))
 	var immediate: Array[CannonAttack] = []
 	for hex_id in line:
 		var attack := CannonAttack.new()
@@ -883,7 +891,7 @@ static func _landing_sides(hex_id: int, owner: int, occupied: Variant) -> int:
 
 ## Shares Fire source eligibility and effective damage across the current picker.
 static func prepare_fire_targets(source: TargetRef, amount: int, _instant: bool, _pierce: bool,
-		action_free: bool) -> Callable:
+		action_free: bool, _kindle: bool = false) -> Callable:
 	var attacker := _acting_unit(source, action_free)
 	if attacker == null or attacker.effective_action_values(&"fire", [amount, 0])[0] < 0: return Callable()
 	return _fire_target.bind(attacker.player, Match.occupant_sides_by_hex(attacker.player))
@@ -897,16 +905,16 @@ static func enemy_on(hex_id: int, owner: int) -> TargetRef:
 ## Action.fire() calls this after Verb legality. Delayed attacks queue for the
 ## opposing combat window; instant attacks resolve immediately.
 static func declare_fire(source: TargetRef, target: TargetRef, amount: int, instant: bool,
-		pierce: bool, action_free: bool = false) -> bool:
+		pierce: bool, action_free: bool = false, kindle: bool = false) -> bool:
 	Match.rules_runner.begin_boundary()
-	var result := _apply_declare_fire(source, target, amount, instant, pierce, action_free)
+	var result := _apply_declare_fire(source, target, amount, instant, pierce, action_free, kindle)
 	Match.rules_runner.end_boundary()
 	return result
 
 ## Implements declare_fire inside its public wrapper's mutation boundary.
 ## Captured followups run after cleanup; Ember/next-Fire stickers are captured and consumed before declaration triggers, then state refreshes once declared.
 static func _apply_declare_fire(source: TargetRef, target: TargetRef, amount: int, instant: bool,
-		pierce: bool, action_free: bool = false) -> bool:
+		pierce: bool, action_free: bool = false, kindle: bool = false) -> bool:
 	if not can_fire(source, target, amount, action_free): return false
 	var attacker := Match.get_unit(source.id)
 	instant = instant or &"instant" in attacker.next_fire_stickers
@@ -916,6 +924,7 @@ static func _apply_declare_fire(source: TargetRef, target: TargetRef, amount: in
 	var embers := Match.get_property(TargetRef.property(source, UnitInfo.EMBER_COUNTER))
 	if embers != null: embers.value = 0
 	var attack := FireAttack.new()
+	attack.kindle = kindle
 	attack.source_id = source.id
 	attack.owner = Match.owner_of(source)
 	attack.origin_hex = source.hex_id()
@@ -977,6 +986,9 @@ static func _apply_resolve_fire(attack: FireAttack) -> void:
 		if lethal: unit.actual_life = 0
 		_publish_contact(TargetRef.unit(attack.source_id), target, int(attack.outcome.life_lost), &"fire", attack.details(), attack.owner)
 		if lethal: Match.defeat(target, attack.owner)
+		elif attack.kindle:
+			var caster := TargetRef.unit(attack.source_id)
+			if caster.has_hex(): SynergyActions.add_counter(caster, caster, UnitInfo.EMBER_COUNTER, 1)
 	var details := attack.details()
 	details["outcome"] = attack.outcome.duplicate()
 	Match.action_event.emit(EffectEvent.new(&"fire", TargetRef.unit(attack.source_id), TargetRef.hex(attack.target_hex), details, &"resolved"))
@@ -1123,6 +1135,7 @@ static func _walk_predecessors(origin_hex: int, range: int, destination_hex: int
 
 ## Records a Bash that will resolve after the opponent has had a response turn.
 ## Walk/Fly, Gore and Push/Pull pass the attacker's departure hex; deployment has no board origin.
+## Capture the defender maximum life for Bash rewards before any reaction can change it.
 static func _create_bash(attacker_id: int, defender_id: int, hex_id: int, origin_hex: int = -1) -> void:
 	if _bash_at(hex_id): return
 	var bash := BashInfo.new()
@@ -1136,7 +1149,7 @@ static func _create_bash(attacker_id: int, defender_id: int, hex_id: int, origin
 	bash.responding_player = Match.active_player if fast else 3 - Match.active_player
 	Match.bashes.append(bash)
 	Match.action_event.emit(EffectEvent.new(&"bash", TargetRef.unit(attacker_id),
-		TargetRef.unit(defender_id), {"hex": hex_id, "origin_hex": origin_hex}, &"target"))
+		TargetRef.unit(defender_id), {"hex": hex_id, "origin_hex": origin_hex, "target_max_life": defender.max_life if defender != null else 0}, &"target"))
 
 ## Applies a physical contact and captures Hit/Wound before death removes participants.
 ## Bow/Gore/Bash call inside mutation boundaries; the shared publisher also handles magical contact without consuming physical shields.

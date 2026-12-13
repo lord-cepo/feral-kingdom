@@ -6,9 +6,9 @@ Every printed action costs **[AS]**: one player action and self-Stun 1. Triggere
 
 | Hero | Life | Actions | Continuous / triggered effects |
 | --- | ---: | --- | --- |
-| Grey Squirrel King | 5 | Move 1; [AS]: +1 Projectile to adjacent friend; 2 Shield 2. | Adjacent friends with one or more projectiles have +1/+0. |
+| Grey Squirrel King | 5 | [AS]: +1 Projectile to adjacent friend; 2 Shield 2. | Friends with one or more projectiles have +1/+0. |
 | Jerboa King | 6 | Move 2; 1 Push 2; 1 Stun 1. | Friend is moved: it has +2/+0 until enemy End. |
-| Marmot Queen | 6 | Move 1; 2 Mend 2. | Friend is sacrificed within 2: 1 Shield and 1 Mshield to this unit; while this unit is wounded: +0/+1 to adjacent friends. |
+| Marmot Queen | 6 | 2 Mend 2. | Friend is sacrificed within 2: 1 Shield and 1 Mshield to this unit; while this unit is wounded: +0/+1 to all friends. |
 
 ## Eligibility and timing
 
@@ -17,7 +17,7 @@ Every printed action costs **[AS]**: one player action and self-Stun 1. Triggere
 - Khan's Push follows ordinary alignment, landing, immovable-temple and shared-Bash rules. It can Push friends and enemies. Push and Stun remain independent actions. The revised support replaces its old Bash aura: each successful position change caused by another unit (Push, Pull, relocation or ordered Flee) of any deployed friend, including SELF at any distance, grants that exact recipient +2/+0 until the king's enemy End. Walk, Fly, deployment, Return and failed displacement do not qualify. Repeated shifts refresh the same source/recipient grant rather than stacking; different sources stack. Existing grants survive source departure and snapshot roundtrips. An own-turn shift expires after the next enemy End followups; an enemy-turn shift expires after that End. These are typed timed contributions, not Shield or permanent counters.
 - Queen's Mend excludes SELF and full-life units, clamps current life and never increases maximum life.
 - Queen's sacrifice trigger reads the exact friendly victim and recorded departure hex within radius 2; the actor is unrestricted by this watcher. The source must be deployed at capture. Another sacrificed unit on her hex qualifies; self-sacrifice does not. Ordinary Die, Disable, Return and life payment are not Sacrifice. Both temporary protections stack and are consumed normally. There is no once-per-turn limit.
-- Queen's wounded aura includes friendly heroes and temples. Exact adjacency excludes SELF and same-hex occupants. Healing her to full life, source departure or recipient movement outside adjacency removes the contribution without changing stored counters.
+- The wounded Queen grants +0/+1 to every deployed friend including herself, heroes and temples. Healing her to full life or removing her ends the contribution.
 
 Examples: a Crossbowman next to the king receives one Projectile and immediately gains +1 physical; spending its last shot removes that bonus. A distant friend Pushed by either player gains +2/+0 until enemy End; another Pull refreshes it at +2/+0. A nearby Halberdier's sacrifice protects the queen while Paladin handles Revive independently.
 
@@ -27,7 +27,7 @@ Examples: a Crossbowman next to the king receives one Projectile and immediately
 | --- | --- |
 | `CardCatalogue.starter_army/all_units` → `HeroCatalogue.all_units` | Append three alternatives per owner after older IDs: 86 cards per owner. |
 | `HeroCatalogue` → `SynergyRules.command/phrase`, `Collection`, `Verbs` | Compose ordinary costs and exact UNIT choices through the existing runner. |
-| `ContinuousEffect` → `OtherFriends/Loaded/Wounded` | Derive friendly eligibility and live modifiers without counter writes. |
+| `ContinuousEffect` → `WoodlandRules.friends/Loaded/Wounded` | Derive friendly eligibility and live modifiers without counter writes. |
 | Forced movement → Shifted → `RulesRunner` → `Verbs.grant_modifiers` → typed `TimedGrant` | Attach the exact displaced friend's +2/+0 through captured enemy End; repeated same-source grants refresh. |
 | `UnitInfo.state_modifiers/modifier_breakdown`, `Match.expire_timed_grants`, `MatchSnapshot` | Read, explain, expire and persist modifier grants separately from action-value grants. |
 | Sacrifice → `RulesRunner.capture_event` → `NearbySacrifice` | Inspect the recorded victim hex before removal; retain a free two-step protection execution. |

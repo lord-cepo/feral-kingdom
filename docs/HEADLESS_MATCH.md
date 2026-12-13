@@ -74,7 +74,11 @@ second, since the random continuations can differ in length.
 
 Use `full-benchmark` for the complete playable catalogue on both sides. The
 driver uses the normal map, one action per turn, eight deployments per player,
-and the existing first-hero rule. An even seed and its odd successor assign
+and three free opening placements. HeadlessMatch.start calls Opening.fill.
+Version 4 traces derive tie draws from the seed. Version 3 traces keep the
+empty board. MCTS records opening_draw for Watch Games. The fourth small
+roster uses Rat Thief because Mole Miner requires controlled enemy territory.
+An even seed and its odd successor assign
 MCTS to opposite seats and share the same starting random seed. Each result
 reports the army sizes, first search coverage, and total deployment candidates
 considered versus explored. This mode emits benchmark outcomes without

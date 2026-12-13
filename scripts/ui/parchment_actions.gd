@@ -32,7 +32,7 @@ var action_materials: Array[ShaderMaterial] = []
 ## The shared frames load with the menu script before a click creates the first row.
 ## Buttons start disabled until the opening animation finishes.
 ## Keep the menu invisible while setup runs off-tree; _ready reveals it after layout.
-## Each caption stays on one line and fits its available width after the container sizes it.
+## Each caption includes the command cost and fits one line after layout.
 func setup(owner_controller: LocalMatchController, unit: UnitInfo) -> void:
 	hide()
 	controller = owner_controller
@@ -95,7 +95,7 @@ func setup(owner_controller: LocalMatchController, unit: UnitInfo) -> void:
 		action.bbcode_enabled = true
 		action.autowrap_mode = TextServer.AUTOWRAP_OFF
 		var effect := unit.effects[indices[slot]]
-		var caption_text := controller._parchment_action_text(effect, unit)
+		var caption_text := EffectText.with_cost_marker(effect, controller._parchment_action_text(effect, unit))
 		action.text = _single_line_caption(caption_text)
 		action.resized.connect(_fit_action_caption.bind(action, caption_text, effect, unit))
 		action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -122,7 +122,7 @@ static func _single_line_caption(text: String) -> String:
 	return "[center]%s[/center]" % text.replace("\n", " ")
 
 ## The caption's resized signal supplies its usable width after the shortcut and margins take their space.
-## Keep the detailed text when it fits and use the shared short effect label when the parchment needs less text.
+## Keep the cost visible when falling back to shorter captions on narrow parchment.
 func _fit_action_caption(action: RichTextLabel, caption_text: String, effect: Effect, unit: UnitInfo) -> void:
 	if action.size.x <= 0: return
 	action.text = _single_line_caption(caption_text)
@@ -133,7 +133,9 @@ func _fit_action_caption(action: RichTextLabel, caption_text: String, effect: Ef
 	var short_text := preload("res://scripts/ui/hex_effect_text.gd").effect_label(effect, unit)
 	action.text = _single_line_caption(short_text)
 	if action.get_content_width() > action.size.x:
-		action.text = _single_line_caption("Action")
+		action.add_theme_font_size_override("normal_font_size", 15)
+		if action.get_content_width() > action.size.x:
+			action.text = _single_line_caption(EffectText.with_cost_marker(effect, "Action"))
 
 ## setup() applies the row material to every descendant so greyscale includes PixelLab icons and font glyphs.
 func _inherit_button_material(node: Node) -> void:

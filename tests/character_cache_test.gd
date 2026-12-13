@@ -27,11 +27,12 @@ func _ready() -> void:
 	get_tree().quit(1 if failures else 0)
 
 ## Checks that repeated runtime access reuses the sheet and that the shipped portrait uses its south-facing view.
-## Validates all packed manifest frames, including entries that the current animation set does not use.
+## Validates board sizing and all packed manifest frames, including unused entries.
 func _check_pack(key: String) -> void:
 	var pack := BoardCharacter._art_for(key)
 	check(not pack.is_empty(), "Mapped pack exists: " + key)
 	if pack.is_empty(): return
+	_check_board_height(key, pack)
 	var repeated := BoardCharacter._art_for(key)
 	check(pack.sheet == repeated.sheet and pack.idle == repeated.idle, "Repeated access reuses the sheet and frame: " + key)
 	var portrait := load(BoardCharacter.SHEET_ROOT + key + ".portrait.tres") as AtlasTexture
@@ -49,6 +50,27 @@ func _check_pack(key: String) -> void:
 	for relative: String in manifest.frames:
 		var source_path := source_folder + relative if has_source_folder else ""
 		_check_frame(key + "/" + relative, manifest.frames[relative], sheet, pack, pack.views.get(relative), source_path)
+
+## Each appearance uses one scale for both owners, from cropped idle through movement.
+func _check_board_height(key: String, pack: Dictionary) -> void:
+	var original: AtlasTexture = pack.idle
+	var box: Rect2 = pack.bounds[original.get_instance_id()]
+	var cropped: AtlasTexture = pack.visible_idle
+	check(cropped.region == Rect2(original.region.position + box.position, box.size), "Tight idle crop: " + key)
+	for seat in [1, 2]:
+		var unit := UnitInfo.new()
+		unit.uuid = key + "-p%d" % seat
+		unit.player = seat
+		unit.iun = Match.army.size()
+		Match.army.append(unit)
+		var figure := BoardCharacter.new()
+		figure.setup(unit.iun, seat == 2)
+		check(is_equal_approx(figure.scale.y * box.size.y, BoardCharacter.BOARD_HEIGHT), "Visible height: " + key)
+		check(is_equal_approx(figure.scale.x, figure.scale.y), "Uniform scale: " + key)
+		var foot := figure._frame_foot_level(figure.texture)
+		check(is_equal_approx((figure.offset.y + foot) * figure.scale.y, BoardCharacter.BOARD_FEET), "Common baseline: " + key)
+		figure.free()
+		Match.army.pop_back()
 
 ## Compares manifest and runtime alignment with alpha bounds measured from the shipped crop.
 ## Original PNGs are optional. Present originals must decode and match the crop's pixels and canvas size.

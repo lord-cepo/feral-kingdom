@@ -173,6 +173,10 @@ class Verb extends RefCounted:
 		var parameter_index := -1
 		var value := true
 		match sticker_kind:
+			ActionSticker.Kind.KINDLE:
+				if name != &"fire": return false
+				if user_params.size() == 4: user_params.append(false)
+				parameter_index = 4
 			ActionSticker.Kind.INSTANT:
 				match name:
 					&"fire": parameter_index = 1
@@ -221,10 +225,10 @@ class Phrase extends RefCounted:
 	## Collection factories call this during card construction; it does not mutate the Verb.
 	func add_sticker(sticker: ActionSticker) -> void:
 		if sticker == null or verb == null or has_sticker(sticker.kind): return
-		if sticker.kind in [ActionSticker.Kind.INSTANT, ActionSticker.Kind.PIERCE, ActionSticker.Kind.ACTION_FREE]:
+		if sticker.kind in [ActionSticker.Kind.INSTANT, ActionSticker.Kind.PIERCE, ActionSticker.Kind.ACTION_FREE, ActionSticker.Kind.KINDLE]:
 			var configured_verb := verb.copy()
 			if not configured_verb.apply_sticker(sticker.kind) \
-					and sticker.kind in [ActionSticker.Kind.INSTANT, ActionSticker.Kind.PIERCE]: return
+					and sticker.kind in [ActionSticker.Kind.INSTANT, ActionSticker.Kind.PIERCE, ActionSticker.Kind.KINDLE]: return
 			verb = configured_verb
 		stickers.append(sticker)
 		match sticker.kind:

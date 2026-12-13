@@ -69,7 +69,7 @@ var side_drawers: Dictionary = {}
 ## Match events may arrive several times in one action; one deferred paint uses their final state without changing rule timing.
 var _hud_refresh_queued := false
 
-## Starts the sample match, restores a saved snapshot if present, and builds its HUD.
+## Starts the chosen decks with six free placements. A room ID gives both peers the same tie draw.
 ## Game._ready() calls this after map generation; tile and Bash-side signals keep inspection tied to the pointer.
 ## Prepares one shared atlas per PixelLab character before match input; tray portraits reuse baked bounds without GPU readback.
 ## Online handoff uses the room's saved decks/deployment pool and NetworkSession checkpoint; offline startup keeps its local snapshot.
@@ -98,9 +98,10 @@ func start_match(match_board: GuerraBoard, ui_layer: CanvasLayer) -> void:
 		var region_map := RegionMap.new()
 		region_map._generate_hex_grid()
 		region_map.free()
-	var chosen_army: Array[UnitInfo] = NetworkSession.make_army(NetworkSession.armies) if NetworkSession.online else CardCatalogue.starter_army()
+	var chosen_army: Array[UnitInfo] = NetworkSession.make_army(NetworkSession.armies) if NetworkSession.online else NetworkSession.offline_army()
+	var tie := 1 + (str(NetworkSession.room.get("room_id", "")).hash() % 2) if NetworkSession.online else 0
 	var deploy_limit := int(NetworkSession.room.get("settings", {}).get("deployments", deployment_allowance)) if NetworkSession.online else deployment_allowance
-	if not Match.start_local_match(chosen_army, action_allowance, deploy_limit):
+	if not Match.start_local_match(chosen_army, action_allowance, deploy_limit, tie):
 		push_error("Could not start the local match. Check the two starter heroes and format allowances.")
 		return
 	if NetworkSession.online:
@@ -833,15 +834,9 @@ func _make_hover_unit_card(unit: UnitInfo) -> Control:
 ## _make_hover_unit_card() renders this as BBCode; descriptions are derived from reusable rule objects.
 ## Only definitions with active board trigger cues receive yellow emphasis.
 ## Magenta authored upgrade values link to their rule's source; actual maximum-life changes use their separate retained history.
-## The unit hover lists enemy-side deployment restrictions before the card's effects.
+## The portrait stripe carries side restrictions, leaving hover space for effects.
 func _unit_effect_details(unit: UnitInfo) -> String:
 	var lines: PackedStringArray = []
-	if unit.deployment_enemy_side:
-		var regions := PackedStringArray()
-		for region in unit.deploy_regions:
-			regions.append(EffectText._enum_word(Enum.region, region).capitalize())
-		var control := "" if unit.has_flag(&"enemy_control_deploy") else " in a region you control"
-		lines.append("Deploy on a vacant %s hex on the enemy side%s." % [" or ".join(regions), control])
 	var upgrades := RegEx.new()
 	upgrades.compile("\\[color=#ef70df\\]([^\\[]+)\\[/color\\]")
 	for detail in RuleText.unit_lines(unit, board.highlighted_triggers(unit)):
@@ -1403,6 +1398,7 @@ func _is_movement_effect(effect: Effect) -> bool:
 
 ## Formats the authored verb and magnitude as the unit's short HUD button label.
 ## _begin_unit_action() and _switch_pending_action() use this short status label; parchment rows and hover rules use their own shared formatters.
+## Status labels retain both X symbols until the Cannon payment is chosen.
 func _effect_label(effect: Effect, unit: UnitInfo = null) -> String:
 	if effect == null or not effect.consequence is Effect.ConsequencePhrase: return "Action"
 	var phrase := effect.consequence as Effect.ConsequencePhrase
@@ -1410,6 +1406,7 @@ func _effect_label(effect: Effect, unit: UnitInfo = null) -> String:
 	var params := phrase.verb.user_params
 	var icon := _action_icon(phrase.verb.name)
 	if phrase.verb.name in [&"bow", &"fire", &"cannon", &"gore", &"mend", &"stun"] and not params.is_empty():
+		if phrase.verb.name == &"cannon" and params[1] is RuleNumber: return icon + " Cannon X/X"
 		var action_range := int(params[1]) if params.size() >= 2 and phrase.verb.name != &"fire" else EffectText.selector_range(phrase.target)
 		var amount := EffectText._numeric(params[0])
 		if phrase.verb.name == &"bow" and unit != null:
@@ -1611,11 +1608,12 @@ func _on_parchment_closed() -> void:
 
 ## Parchment rows use magnitude, shared PixelLab icon and range, with the shortcut independently aligned on the left.
 ## Reads printed numeric parameters/selectors including Bow bonuses; movement flags are never displayed as ranges.
-## The Soul conversion action uses its explicit resource-cost wording rather than an internal grant verb name.
+## Soul conversions and protection gains show signed amounts alongside their icons.
 ## Uses EffectText's shared qualifier formatter so F/T/P and action-free stickers match hover descriptions, including legacy timing flags.
 ## Life changes share current-heart-maximum notation and neutral numbers with detailed hover clauses.
 ## Upgrade rows reuse EffectText's damage/range-upgrade-radius notation instead of confusing the two deltas with reach.
 ## Grant rows share the hex summary's payment marker.
+## Show paid X reach symbolically and include the Soul spend on Jester actions.
 func _parchment_action_text(effect: Effect, unit: UnitInfo) -> String:
 	if effect == null: return "Action"
 	if effect.consequence is Effect.ConsequenceSequence:
@@ -1628,8 +1626,9 @@ func _parchment_action_text(effect: Effect, unit: UnitInfo) -> String:
 	var ctx := RuleContext.new(TargetRef.unit(unit.iun))
 	ctx.subject = ctx.source
 	var params := phrase.verb.bound_to(ctx).user_params
-	if name == &"grant_deployments" and effect.cost is Effect.CostBundle: return "2 Soul → +1 deploy"
+	if name == &"grant_deployments" and effect.cost is Effect.CostBundle: return "-2 Soul → +1 deploy"
 	if name == &"up_life" and params.size() >= 2: return RuleText.life_change(int(params[0]), int(params[1]), unit.player, 24)
+	if name == &"double_counters": return "-1 Soul: Double counters"
 	if name == &"reset": return "Reset"
 	if name == &"return_to_hand": return "return"
 	if name == &"change_counter" and phrase.target is Selectors.PropertyOf \
@@ -1644,6 +1643,8 @@ func _parchment_action_text(effect: Effect, unit: UnitInfo) -> String:
 	if icon.is_empty(): icon = String(name).capitalize()
 	var amount := str(params[0]) if not params.is_empty() else ""
 	if not params.is_empty() and phrase.verb.user_params[0] is RuleNumber: amount = phrase.verb.user_params[0].symbol
+	if name in [&"shield", &"mshield"]: amount = "+" + amount
+	if name == &"cannon" and phrase.verb.user_params[1] is RuleNumber: return "X " + icon + " X"
 	var reach := ""
 	if name in [&"bow", &"fire", &"cannon", &"gore", &"mend", &"stun", &"push", &"pull", &"push_bomb", &"pull_bomb", &"bomb_throw"]:
 		var distance := int(params[1]) if params.size() >= 2 and name != &"fire" else EffectText.selector_range(phrase.target)

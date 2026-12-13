@@ -1,6 +1,8 @@
 ## Opt-in offline regressions for the relay adapter; never contacts the public server.
 extends Node
 
+const Opening = preload("res://scripts/runtime/opening.gd")
+
 var failures := 0
 var checks := 0
 var valid_keys: Array = []
@@ -38,11 +40,12 @@ func _test_references() -> void:
 func _test_armies() -> void:
 	NetworkSession.room = {"settings": {"army_size": 8, "deployments": 8}}
 	var keys: Array = []
-	var heroes: Array = []
 	for unit in CardCatalogue.all_units(1):
-		if unit.type == Enum.type.HERO: heroes.append(unit.uuid.trim_suffix("-p1"))
-		elif keys.size() < 7: keys.append(unit.uuid.trim_suffix("-p1"))
-	keys.append(heroes[0])
+		if unit.type == Enum.type.TROOP and not unit.deployment_enemy_side and Enum.region.INTERMEDIATE in unit.deploy_regions and keys.size() < 7:
+			keys.append(unit.uuid.trim_suffix("-p1"))
+	keys.append("squirrel-king")
+	_check(NetworkSession.make_army([keys, keys]).is_empty(), "Missing opening rejected")
+	keys = Opening.encode({"units": keys, "opening": {keys[0]: 3, keys[1]: 7, keys[7]: 0}})
 	valid_keys = keys.duplicate()
 	var army := NetworkSession.make_army([keys, keys])
 	_check(army.size() == 16, "Legal saved armies construct both deterministic seats")
@@ -54,7 +57,7 @@ func _test_armies() -> void:
 	bad[0] = "missing-card"
 	_check(NetworkSession.make_army([bad, keys]).is_empty(), "Unknown card rejected")
 	bad = keys.duplicate()
-	bad[0] = heroes[1]
+	bad[2] = "mole-artificer"
 	_check(NetworkSession.make_army([bad, keys]).is_empty(), "Two heroes rejected")
 	_check(NetworkSession.make_army([{}, keys]).is_empty(), "Malformed deck rejected")
 
@@ -94,24 +97,24 @@ func _test_engine_boundary() -> void:
 	var regions := RegionMap.new()
 	regions._generate_hex_grid()
 	regions.free()
-	_check(Match.start_local_match(NetworkSession.make_army([valid_keys, valid_keys]), 1, 8), "Initialize real selected decks")
+	_check(Match.start_local_match(NetworkSession.make_army([valid_keys, valid_keys]), 1, 8, 1), "Initialize real selected decks")
 	NetworkSession.online = true
-	var hero_id := 7
+	var reserve_id := 2
 	var legal_hex := -1
 	for tile in Match.map:
-		if Match.can_deploy(hero_id, tile.hex_id):
+		if Match.can_deploy(reserve_id, tile.hex_id):
 			legal_hex = tile.hex_id
 			break
-	_check(legal_hex >= 0, "Host hero has a legal first deployment")
+	_check(legal_hex >= 0, "Host can deploy a reserve after setup")
 	var before := Match.players[1].deployments_remaining
-	_check(not NetworkSession._execute({"kind": "deploy", "unit": hero_id, "hex": -1}), "Illegal destination rejected by existing engine")
+	_check(not NetworkSession._execute({"kind": "deploy", "unit": reserve_id, "hex": -1}), "Illegal destination rejected by existing engine")
 	_check(Match.players[1].deployments_remaining == before, "Illegal intent spends no deployments")
-	_check(NetworkSession._execute({"kind": "deploy", "unit": hero_id, "hex": legal_hex}), "Confirmed intent enters existing deployment rules")
-	_check(Match.get_unit(hero_id).ihx == legal_hex and Match.players[1].deployments_remaining == before - 1, "Accepted deployment places exact identity and spends once")
+	_check(NetworkSession._execute({"kind": "deploy", "unit": reserve_id, "hex": legal_hex}), "Confirmed intent enters existing deployment rules")
+	_check(Match.get_unit(reserve_id).ihx == legal_hex and Match.players[1].deployments_remaining == before - 1, "Accepted deployment places exact identity and spends once")
 	NetworkSession.local_player = 2
 	NetworkSession.room.players[0].connected = false
 	var after := Match.players[1].deployments_remaining
-	_check(not Match.deploy(hero_id, legal_hex), "Disconnected guest input routes without optimistic mutation")
+	_check(not Match.deploy(reserve_id, legal_hex), "Disconnected guest input routes without optimistic mutation")
 	_check(Match.players[1].deployments_remaining == after, "Rejected guest input does not spend resources again")
 
 ## A legal consumed choice can end FAILED after payment; the adapter must confirm that transition rather than silently dropping it.

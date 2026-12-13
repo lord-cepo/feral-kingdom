@@ -16,6 +16,8 @@ var error := ""
 var cost_paid := false
 var managed := false
 var captured_trigger := false
+## All Wizard rewards from a single Ember addition share this set until the cascade drains.
+var ember_recipients: Dictionary = {}
 var defer_cost_until_target := false
 var followups: Array = []
 var _cost_index := 0
@@ -121,10 +123,15 @@ func _begin(phrase: Effect.Phrase, phase: Status) -> void:
 
 ## Previews one CHOOSE_ONE consequence before a player's action cost, otherwise follows normal payment order.
 ## start() and confirm() call this after definition checks or optional acceptance.
+## When reach depends on X, collect the unpaid bundle first so the preview uses the chosen amount.
 func _begin_activation_flow() -> void:
 	if defer_cost_until_target and definition.cost != null \
 			and definition.consequence is Effect.ConsequencePhrase \
 			and definition.consequence.target_mode == Effect.Phrase.TargetMode.CHOOSE_ONE:
+		if definition.cost is Effect.CostBundle and definition.consequence.verb.user_params.any(
+				func(value: Variant) -> bool: return value is RuleNumber and value.basis == RuleNumber.SourceKind.PAID_AMOUNT):
+			_begin_payment()
+			return
 		_previewing_consequence = true
 		_begin(definition.consequence, Status.CONSEQUENCE)
 	else:
@@ -164,7 +171,8 @@ func _on_phrase_finished(success: bool) -> void:
 	if success and phase == Status.CONSEQUENCE and _previewing_consequence:
 		_deferred_choice = {"subject": current.subject, "targets": current.targets.duplicate()}
 		_previewing_consequence = false
-		_begin_payment()
+		if _cost_choices.is_empty(): _begin_payment()
+		else: _commit_selected_bundle()
 		return
 	var phrase_result := {
 		"subject": current.subject, "targets": current.targets.duplicate(),
@@ -184,12 +192,12 @@ func _on_phrase_finished(success: bool) -> void:
 			if _cost_index < definition.cost.phrases.size():
 				_begin(definition.cost.phrases[_cost_index], Status.COST)
 				return
-			var payment_error := CostPayment.commit(_cost_choices)
-			if not payment_error.is_empty():
-				results["cost"] = {"success": false, "targets": [], "outcomes": []}
-				_end(false, payment_error)
-				return
-			_record_paid_bundle()
+			if defer_cost_until_target and _deferred_choice.is_empty() and definition.consequence is Effect.ConsequencePhrase \
+					and definition.consequence.target_mode == Effect.Phrase.TargetMode.CHOOSE_ONE:
+				_previewing_consequence = true
+				_begin(definition.consequence, Status.CONSEQUENCE)
+			else: _commit_selected_bundle()
+			return
 		cost_paid = true
 		if managed: Match.rules_runner.after_cost(self)
 		else: begin_consequences()
@@ -209,8 +217,20 @@ func _on_phrase_finished(success: bool) -> void:
 	else:
 		_end(true)
 
+## Called once after the final cost choice or its dependent target preview. Revalidate before publishing paid amounts.
+func _commit_selected_bundle() -> void:
+	var payment_error := CostPayment.commit(_cost_choices)
+	if not payment_error.is_empty():
+		results["cost"] = {"success": false, "targets": [], "outcomes": []}
+		_end(false, payment_error)
+		return
+	_record_paid_bundle()
+	cost_paid = true
+	if managed: Match.rules_runner.after_cost(self)
+	else: begin_consequences()
+
 ## Records paid identities, historical hexes and numeric amounts after atomic commit; RuleBinding and RuleNumber read named cost_N results.
-## _on_phrase_finished calls this for CostBundle; selection-only previews never count as payments.
+## _commit_selected_bundle calls this for CostBundle; selection-only previews never count as payments.
 func _record_paid_bundle() -> void:
 	var paid_targets: Array[TargetRef] = []
 	var paid_outcomes: Array[Dictionary] = []

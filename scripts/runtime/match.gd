@@ -1,5 +1,7 @@
 extends Node
 
+const Opening = preload("res://scripts/runtime/opening.gd")
+
 signal deactivate(subject: TargetRef, target: TargetRef)
 signal fire(subject: TargetRef, target: TargetRef, damage: int)
 signal action_event(event: EffectEvent)
@@ -83,10 +85,10 @@ func has_legal_action() -> bool:
 
 ## Initializes a fresh local object-authored match and clears dynamic match properties.
 ## The composition root calls this after the board map exists; it assigns stable
-## army indices, supplies implicit Walk 1 where needed, and begins player 1's first turn.
-## Accepts at least one hero candidate per owner; first deployment chooses exactly one for that match. Invalid input changes nothing.
+## army indices and supplies implicit Walk. Controllers pass six opening positions.
+## Empty setup remains available for isolated rules fixtures and legacy state reconstruction.
 ## Captures printed baselines and initializes each card's clean hand state; setup rebuilds control without triggers.
-func start_local_match(units: Array[UnitInfo], action_allowance: int, deployment_allowance: int) -> bool:
+func start_local_match(units: Array[UnitInfo], action_allowance: int, deployment_allowance: int, tie := 0) -> bool:
 	if units.is_empty() or map.is_empty() or action_allowance < 1 or deployment_allowance < 1: return false
 	var heroes := {1: 0, 2: 0}
 	var card_ids := {}
@@ -99,6 +101,8 @@ func start_local_match(units: Array[UnitInfo], action_allowance: int, deployment
 		card_ids[card_key] = true
 		if unit.type == Enum.type.HERO: heroes[unit.player] += 1
 	if heroes[1] < 1 or heroes[2] < 1: return false
+	var prepared := units.any(func(card: UnitInfo) -> bool: return card.opening_hex != -1)
+	if prepared and not Opening.valid(units, map): return false
 	for unit in units: unit.ensure_implicit_walk()
 	army.clear()
 	rules_runner.reset()
@@ -131,8 +135,15 @@ func start_local_match(units: Array[UnitInfo], action_allowance: int, deployment
 		unit.capture_printed_state()
 		unit.enter_hand()
 		army.append(unit)
+		if unit.opening_hex >= 0:
+			unit.ihx = unit.opening_hex
+			unit.t_state = Enum.t_state.DEPLOYED
+			unit.active = true
+			players[unit.player].has_deployed = true
+			if unit.type == Enum.type.HERO: players[unit.player].selected_hero_id = unit.iun
 	refresh_control(false)
-	start_turn(1)
+	if prepared and tie not in [1, 2]: tie = randi_range(1, 2)
+	start_turn(Opening.first(units, map, tie) if prepared else 1)
 	return true
 
 ## Begins a player's turn, resets their action allowance, and applies the hero's one-Stun recovery to friendly deployed units.
@@ -180,15 +191,11 @@ func can_deploy(unit_id: int, hex_id: int) -> bool:
 	var unit := get_unit(unit_id)
 	var tile := get_hex(hex_id)
 	if unit == null or tile == null or unit.player != active_player or unit.t_state != Enum.t_state.UNDEPLOYED: return false
-	if tile.region not in unit.deploy_regions: return false
-	if unit.deployment_enemy_side and int(tile.side) != 3 - unit.player: return false
 	if unit.type != Enum.type.HERO and hero_deployment_required(): return false
 	if unit.type == Enum.type.HERO and participant.selected_hero_id >= 0 and participant.selected_hero_id != unit_id: return false
 	if participant.actions_remaining <= 0: return false
 	if not occupants(hex_id).is_empty(): return false
-	var region_owner := ControlResolver.region_owner(tile)
-	if region_owner != active_player and not (region_owner == 3 - active_player and unit.has_flag(&"enemy_control_deploy")): return false
-	return true
+	return Opening.permits(unit, tile, ControlResolver.region_owner(tile))
 
 ## Places a legal unit inactive with one Stun, pays resources and records the first hero choice; returning that hero never unlocks alternatives.
 ## Called after the player chooses a highlighted tile; returns false without mutation if illegal.
@@ -199,6 +206,7 @@ func deploy(unit_id: int, hex_id: int) -> bool:
 	if not can_deploy(unit_id, hex_id): return false
 	var unit := get_unit(unit_id)
 	var participant: Player = players[active_player]
+	var previous_owner := ControlResolver.region_owner(get_hex(hex_id))
 	unit.ihx = hex_id
 	unit.t_state = Enum.t_state.DEPLOYED
 	unit.active = false
@@ -207,8 +215,8 @@ func deploy(unit_id: int, hex_id: int) -> bool:
 	participant.has_deployed = true
 	if unit.type == Enum.type.HERO: participant.selected_hero_id = unit_id
 	participant.deployments_remaining -= 1
-	refresh_control()
 	rules_runner.begin_boundary()
+	refresh_after_entry(TargetRef.unit(unit_id), -1, previous_owner)
 	action_event.emit(EffectEvent.new(&"deploy", TargetRef.unit(unit_id), TargetRef.hex(hex_id)))
 	rules_runner.schedule([finish_action.bind(active_player)])
 	rules_runner.end_boundary()
@@ -225,17 +233,32 @@ func deploy_from_effect(unit_id: int, hex_id: int) -> bool:
 	if occupants_before.any(func(ref: TargetRef) -> bool: return owner_of(ref) == unit.player): return false
 	rules_runner.begin_boundary()
 	unit.actual_life = unit.max_life
+	var previous_owner := ControlResolver.region_owner(get_hex(hex_id))
 	unit.ihx = hex_id
 	unit.t_state = Enum.t_state.DEPLOYED
 	unit.active = false
 	get_property(TargetRef.property(TargetRef.unit(unit_id), UnitInfo.STUN_COUNTER)).value += 1
 	players[unit.player].has_deployed = true
-	refresh_control()
+	refresh_after_entry(TargetRef.unit(unit_id), -1, previous_owner)
 	action_event.emit(EffectEvent.new(&"deploy", TargetRef.unit(unit_id), TargetRef.hex(hex_id), {"effect_deployment": true}))
 	if not occupants_before.is_empty(): CombatResolver._create_bash(unit_id, occupants_before[0].id, hex_id)
 	state_changed.emit()
 	rules_runner.end_boundary()
 	return true
+
+## Movement and deployment capture the destination owner before changing occupancy.
+## Only an actual entry that takes control publishes the entering unit for Jester, including forced entry.
+func refresh_after_entry(entrant: TargetRef, origin: int, previous_owner: int) -> void:
+	var destination := get_hex(entrant.hex_id())
+	var owner := owner_of(entrant)
+	var gained := previous_owner != owner and (origin < 0 or not ControlResolver.same_region(get_hex(origin), destination)) \
+		and ControlResolver.region_owner(destination) == owner
+	rules_runner.begin_boundary()
+	refresh_control()
+	if gained:
+		action_event.emit(EffectEvent.new(&"enter_and_control", entrant, TargetRef.hex(destination.hex_id),
+			{"origin_hex": origin, "previous_owner": previous_owner}))
+	rules_runner.end_boundary()
 
 ## Recomputes regional display control and captures one occurrence per actual region gaining a player owner.
 ## Mutations/Board refresh publish by default; setup/snapshot restoration pass false to rebuild caches without fictional gameplay occurrences.

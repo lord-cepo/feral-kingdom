@@ -7,9 +7,9 @@ rules. `RuleGuide.decorate()` adds the links, and the controller's
 `_update_rule_guide()` displays them when the pointer enters or Ctrl is held.
 Unit and trigger hover cards also pass the source player to `RuleGuide.decorate()`
 so “enemy” and “enemies” use the opposing player’s color.
-For cards such as Tamia Bard, the match hover lists the permitted deployment
-regions, enemy-side requirement and normal regional-control requirement above
-the effect rows.
+For cards such as Tamia Bard, SideUnitPortrait._build_deployment_bar uses
+the opponent's palette. Player one's Bard shows light blue for Intermediate,
+player two's shows light red. The hover omits the deployment paragraph.
 
 Further shared clauses: Courier's two retained choices describe one transfer of
 up to two same-kind counters between distinct units within 2 of SELF; its [S]
@@ -66,13 +66,12 @@ formatter when the text fits. The parchment caption fits one line after its
 container sizes it, using the compact effect label for descriptions that still
 overflow at the smaller font size. Physical-threshold auras read `friends with +3 or more physical have
 ...`; inert-bomb support reads `friends over bombs have +0/+1`. The bomb wording
-still requires an inert bomb. Wild Marmot's Return is confirmed [AS], not free.
+still requires an inert bomb. Wild Marmot pays only Return for +2 Mshield.
 Attack-family guards fold into the contact clause: `friend wounds with [Bow]:
 +1 Soul`, retaining the Bow requirement without a separate technical
 `if the contact was caused by Bow` sentence.
 
-Grey Squirrel Warrior earns one Soul for each friendly Bow Wound (positive life
-loss, not mere Hit), then spends two Soul plus [AS] to upgrade one selected
+Grey Squirrel Warrior earns one Soul for each friendly Hit of any attack family, then spends two Soul plus [AS] to upgrade one selected
 numeric ability on a friend within 2 by +1/+0. Its chosen-ability grant persists
 until Reset; it is not consumed by using the ability. Example: Bow 1/4 becomes
 Bow 2/4. The other printed effect is its Soul-income trigger.
@@ -83,7 +82,7 @@ The user's 2026-11-05 spot corrections define shared presentation rules, not uni
 - Simple actions use amount/icon/range. Push/Pull show distance and range, with alignment understood as part of the verb. `2 Shield 3` grants two Shield counters to one chosen friend within three hexes. The hover counter box shows positive Shield and Mshield totals alongside Stun. A counter gain or spend uses a signed amount, such as `+1 Mshield` or `-1 Shield`.
 - A standalone counter consequence on SELF reads `+1 Ember`. Counter changes to another recipient still name that recipient. Compound effects keep their target clauses.
 - Mandatory-target existence checks remain part of legality and are implicit in the card text. “Friend” implies deployed unless a different zone is written. Fixed life-increase triggers use the signed heart notation. An attack-declaration trigger uses “attacks” for starting Bash or using Bow, Fire or Cannon.
-- Default [AS] is implicit for compact actions. Written consequences show `[AS]: ...`; independent [S]/[A]/[2S] and resource costs retain their actual markers. A Disable-to-deployment conversion reads `[AS] disable friend: +1 deploy`, without changing its sequential paid behavior. Disable's normal in-hand non-hero restriction remains authoritative in its verb and glossary.
+- EffectText.describe_effect shows `[AS]: ...` for standard commands including Walk, Fire, Bow and Shield. EffectText.with_cost_marker supplies the same markers to authored descriptions, HexEffectText.effect_label and ParchmentActions.setup. Red Squirrel King's Fire shows [S] and his default Walk shows [AS]. Triggers never inherit a command cost. Independent [S]/[A]/[2S] and resource costs retain their actual markers. A Disable-to-deployment conversion reads `[] disable friend: +1 deploy`, without changing its sequential paid behavior. Disable's normal in-hand non-hero restriction remains authoritative in its verb and glossary.
 - Modifier auras read `adjacent friends with one or more projectiles have +1/+0`. Source conditions read `while this unit is wounded: +0/+1 to adjacent friends`. Friends means every friendly unit type; an explicit troop filter is a separate condition. Adjacency excludes distance zero.
 - Jerboa King reads `friend is shifted: it has +2/+0 until enemy End`. Shifted is successful forced displacement, currently Push/Pull; ordinary Walk/Fly do not qualify. A nearby Sacrifice condition is folded into the event once: `friend is sacrificed within 2: ...`. Two automatic same-recipient Shield/Mshield grants share `and ... to this unit` while remaining ordered rule actions.
 
@@ -93,11 +92,11 @@ Parchment grant buttons call `EffectText.compact_action_grant`. It derives the
 payment from the enclosing effect. Wild Grey Squirrel's Bow grant shows `[S]`
 because it pays self-Stun.
 
-Hex labels use at most two words per effect, with symbols for amounts, ranges and
+Hex labels prefix activated effects with their payment marker and use at most two words per effect, with symbols for amounts, ranges and
 events. Red Squirrel Explorer reads `♥:+X/+Y`; Red Squirrel King reads
-`🔥:♥`; Doctor reads `Up life`. Guinea Pig Merchant reads `☠:Soul`,
-`Soul: Pierce`, and `Soul: Instant`. Grey Squirrel King's default Walk is
-omitted and his shield reads `2🛡2`. Multi-step rules use names such as
+`🔥:♥`; Doctor reads `[AS] Up life`. Guinea Pig Merchant reads `☠:Soul`,
+`[AS] -1 Soul: Pierce`, and `[AS] -1 Soul: Instant`. Grey Squirrel King's default Walk is
+omitted and his shield reads `[AS]: +2🛡2`. Multi-step rules use names such as
 `Shielded walk` and `Double return`. Static and continuous rules show a short
 benefit label. A hex with more than three available rows indicates how many
 are hidden. Hover shows the complete rules.
@@ -123,3 +122,8 @@ parameter increases play the corresponding nine-frame arrow via SerialFeedback.
 GameIcons.action_path("upgrade") supplies a tightly cropped AtlasTexture to both
 inline descriptions and plain buttons; GameIcons.bb("upgrade") renders it at
 12x19 pixels at the default text size, removing transparent gaps between words.
+
+EffectText.unit_lines and HexEffectText use EffectText.hidden_walk to omit
+ordinary [AS] Walk 1. Parchment actions keep it playable. Modified range,
+Fly and [S] Walk 1 remain visible. Shield and Mshield use their action icons.
+Counter grants show + and payments show - even on [] commands.

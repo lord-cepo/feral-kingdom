@@ -39,7 +39,7 @@ The room browser should request a fresh list periodically (for example every fiv
 ## Armies / ready / start
 
 ```json
-{"type":"ready","ready":true,"army":["grey-squirrel-king","grey-squirrel-archer","grey-squirrel-crossbowman","grey-squirrel-warrior","grey-squirrel-guardian","marmot-paladin","tamia-blue-mage","beaver-warrior"]}
+{"type":"ready","ready":true,"army":["squirrel-king--at-0","reed-archer--at-3","walnut-crab--at-7","rat-thief","wild-beaver","rat-warrior","rat-pikeman","rat-swordsman"]}
 {"type":"ready","ready":false}
 {"type":"start"}
 ```
@@ -99,6 +99,12 @@ Either seat can leave. Only host can end. Guest leave before start releases its 
 Errors do not automatically consume a relay sequence. Binary/oversize frames, rate-limit violations and replaced-connection commands close the offending socket. No game costs are paid by the relay.
 
 ## Normal-play payloads
+
+Opening.encode appends `--at-N` to exactly three card keys. N is the
+zero-based hex index from player one's perspective. Opening.decode rotates
+the guest positions and checks uniqueness after stripping suffixes.
+NetworkSession.make_army checks both plans before the host starts. Both
+peers use the same random room ID to break equal initiative distances.
 
 NetworkSession.request_intent sends explicit gameplay choices, not hover or
 highlight updates. _authorize publishes accepted intents with a compact SHA-256

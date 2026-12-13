@@ -117,7 +117,7 @@ func test_druid_growth_watchers() -> void:
 	var enemy := plain(2, 3)
 	druid._change_action_counter(&"Soul", 1)
 	if not submit(druid, 0): return
-	if not take(TargetRef.unit(druid.iun)) or not take(TargetRef.property(TargetRef.unit(druid.iun), &"Soul")): return
+	if not take(TargetRef.property(TargetRef.unit(druid.iun), &"Soul")): return
 	check(druid.actual_life == 2 and druid.max_life == 3, "Druid increases only maximum life")
 	check(druid.state_effects[0].evaluate(RuleContext.new(TargetRef.unit(druid.iun))) == Vector2i.ONE, "Druid's live modifier sees the same growth")
 	check(explorer._counter_value(UnitInfo.PHYSICAL_COUNTER) == 0 and explorer._counter_value(UnitInfo.MAGICAL_COUNTER) == 1, "Explorer copies only the actual positive maximum component")
@@ -147,7 +147,7 @@ func test_bard_guardian_ranger() -> void:
 	CombatResolver.resolve_bow(attack)
 	check(enemy.actual_life == enemy.max_life - 3, "The captured attack resolves with its original three damage")
 
-## Positive Ember award, paid conversion, friendly death income and independently granted P/F converge on Witch's next Fire once.
+## Positive Ember award, Ember-only conversion, friendly death income and independently granted P/F converge on Witch's next Fire once.
 func test_ember_witch_and_merchants() -> void:
 	fixture()
 	var pierce_merchant := add(AdventurerCatalogue.guinea_pig_merchant(1), 0)
@@ -159,7 +159,7 @@ func test_ember_witch_and_merchants() -> void:
 	SynergyActions.add_counter(TargetRef.unit(alchemist.iun), TargetRef.unit(donor.iun), UnitInfo.EMBER_COUNTER, 2)
 	check(alchemist._counter_value(&"Soul") == 1, "Two Embers in one award earn exactly one Soul")
 	if not submit(witch, 2): return
-	if not take(TargetRef.unit(witch.iun)) or not take(TargetRef.property(TargetRef.unit(donor.iun), UnitInfo.EMBER_COUNTER)): return
+	if not take(TargetRef.property(TargetRef.unit(donor.iun), UnitInfo.EMBER_COUNTER)): return
 	check(donor._counter_value(UnitInfo.EMBER_COUNTER) == 1 and witch._counter_value(&"fire_damage") == 1, "Witch converts exactly one donated Ember to permanent Fire damage")
 	check(alchemist._counter_value(&"Soul") == 1, "Paying an Ember does not reward Alchemist")
 	Match.defeat(TargetRef.unit(donor.iun), 2)
@@ -190,7 +190,7 @@ func test_scout_pikeman_spent_actions() -> void:
 	Match.map[2].side = Enum.side.P2
 	var base := Match.players[1].base_actions_remaining
 	check(Match.players[1].actions_remaining == base + 2, "Geography and Bash allowances stack")
-	for destination in [4, 2, 4]:
+	for destination in [3, 2, 3]:
 		if not submit(scout, 0) or not take(TargetRef.hex(destination)): return
 	check(Match.players[1].base_actions_remaining == base - 3, "Three managed [A] moves spend exactly three ledger actions")
 	check(Match.players[1].actions_remaining == base - 2, "Only the still-bashing Pikeman's allowance remains")
@@ -221,7 +221,7 @@ func test_cleric_hunter_end_recovery() -> void:
 	check(cleric.active and not hunter.active and not enemy.active, "Owner End activates only unstunned Cleric, excluding stunned Hunter and enemy")
 	check(count_event(&"activate") == 1, "Only the actual activity transition emits Activate")
 
-## An existing counter created in value by Cleric remains a transferable identity when the opposing player's Rogue pays for it.
+## An opposing Rogue spends only an action to steal the counter increased by Cleric.
 func test_cleric_counters_and_opposing_rogue() -> void:
 	fixture()
 	var cleric := add(AdventurerCatalogue.guinea_pig_cleric(1), 0)
@@ -234,7 +234,6 @@ func test_cleric_counters_and_opposing_rogue() -> void:
 	var first_before := Match.players[1].base_actions_remaining
 	var second_before := Match.players[2].base_actions_remaining
 	if not submit(rogue, 0): return
-	if not take(TargetRef.unit(rogue.iun)): return
 	check(not choose(TargetRef.property(TargetRef.unit(rogue_friend.iun), UnitInfo.MAGICAL_COUNTER)), "Player two's Rogue cannot steal from its own friend")
 	if not take(TargetRef.property(TargetRef.unit(friend.iun), UnitInfo.MAGICAL_COUNTER)): return
 	check(friend._counter_value(UnitInfo.MAGICAL_COUNTER) == 0 and rogue._counter_value(UnitInfo.MAGICAL_COUNTER) == 1, "Opposing Rogue moves exactly the kind increased by Cleric")

@@ -15,16 +15,15 @@ varying vec4 sprite_tint;
 varying float character_x;
 void vertex() {
 	sprite_tint = COLOR;
-	// All 64px frames grow to 1.5x around the unchanged bottom-center anchor.
-	VERTEX = (VERTEX - vec2(0.0, 32.0)) * 1.5 + vec2(0.0, 32.0);
-	character_x = VERTEX.x;
+	// BoardCharacter sizes the silhouette. Both Bash participants use the same world-space divider.
+	character_x = VERTEX.x * length(MODEL_MATRIX[0].xy);
 }
 
 void fragment() {
 	// Both Bash actors share the hex center; reveal slides their common half-plane boundary.
 	if (bash_side != 0 && bash_reveal < 0.999) {
-		if (bash_side < 0 && character_x > bash_reveal * 64.0) discard;
-		if (bash_side > 0 && character_x < -bash_reveal * 64.0) discard;
+		if (bash_side < 0 && character_x > bash_reveal * 128.0) discard;
+		if (bash_side > 0 && character_x < -bash_reveal * 128.0) discard;
 	}
 	vec4 pose = texture(TEXTURE, UV);
 	if (facing_mix < 1.0) {

@@ -43,36 +43,37 @@ in this roster pay neither A nor S and are mandatory unless explicitly optional.
 
 ## Card families
 
-- **Grey Squirrels:** Archer's Wound adds two control counters. Naturalist has
-  Stun 2/1 for 2S and a separate AS adjacent-friendly Reset. Crossbowman and
-  Musketeer gain two projectiles on Deploy and spend one plus AS for their
-  printed attacks. Musketeer refunds one for each friendly Wound. Warrior earns
-  Soul from friendly Bow Wounds and spends two plus AS to upgrade one chosen
+- **Grey Squirrels:** Archer has Pierce Bow 1/2 and gains two control counters per Wound.
+  Naturalist has Stun 2/1 for 2S and [AS] Reset within 2, including itself and enemies.
+  Crossbowman and Musketeer gain two projectiles on Deploy. Crossbowman spends
+  one plus AS. Musketeer pays [AS] -X Projectile for Cannon X/X and gains one
+  projectile for each unit it wounds on either side. Warrior earns
+  one Soul per friendly Hit, including zero damage, and spends two plus AS to upgrade one chosen
   friendly ability within 2 by +1/+0. Guardian's high-physical friends at any distance
-  gain +1 Bow damage. Wizard gains Soul on a friendly Reset and spends one plus
-  AS to Return any adjacent unit. Pikeman has Pull 2/2 and a live +1 action while
+  gain +1 Bow damage. Wizard gains one Soul whenever any unit is Reset and spends
+  only one Soul to Return any adjacent unit. Pikeman has Pull 2/2 and a live +1 action while
   bashing.
 - **Beavers:** Warrior has +1 magical and separately gives friends on inert bombs
   +1 magical, including SELF when eligible. Guardian's high-physical
   friends gain +1 magical. Architect spends Soul plus AS for Bomb 3/3 and earns
   one Soul after its own successful Defuse within 2.
-- **Jerboas:** Banner Bearer supports adjacent bashing friends with +1/+0,
+- **Jerboas:** Banner Bearer supports adjacent Bashing friends with +2/+0,
   without any forced-movement prerequisite (2026-11-05 revision).
   Warrior has +3 physical while bashing a stunned enemy.
-  Cannoneer grants one Ember to the exact friendly Wound victim. Assassin has
-  Steady/First Strike. Pyromancer's Hit-without-Wound chooses one adjacent friend
-  for one Ember. Soldier gains Mshield 1 on SELF after friendly Fire Hit. Courier
+  Cannoneer gives a chosen friend one Ember per own Hit. Assassin has
+  Steady/First Strike. Pyromancer's Fire declaration chooses one adjacent friend
+  for one Ember. Soldier gains Mshield 1 on SELF after another friend hits. Courier
   transfers counters for S only.
 - **Marmots:** Halberdier sacrifices a friend within 2 plus AS for persistent
-  +1/+1. Paladin Revives an eligible friend after a friendly Sacrifice, with no
+  +X/+X using the sacrificed current life. Paladin Revives an eligible friend after a friendly Sacrifice, with no
   additional range or per-turn restriction. Sacrifice still triggers Die.
-- **Chinchillas:** Soldier's own Deploy must Return another deployed friend at
+- **Chinchillas:** The 4-life Soldier's own Deploy must Return another deployed friend at
   any distance if eligible. Sentinel prevents every ability caused by an adjacent
   unit's Deploy, including opposing and external watchers.
 - **Tamias:** Knight adds three extra Stun on Deploy and has +4 physical while
-  bashing. Warrior sacrifices an adjacent friend plus AS for Instant Bow 3/2.
-  Archer's Bow 1/3 costs S only. Crossbowman's Hit adds permanent Bow range.
-  Red Mage's Hit-without-Wound gives SELF two Ember. Blue Mage adds one raw Stun
+  bashing. Warrior sacrifices an adjacent friend plus AS for Instant Bow 3/3.
+  Archer has [S] Bow 1/3 and [A] Bow 2/2. Crossbowman's Hit adds permanent Bow range.
+  Red Mage uses [S] Kindle Fire 1/3. Blue Mage adds one raw Stun
   counter after a friendly hostile Stun action whose target was already stunned.
 
 Life, deployment regions and all printed action values follow the user's table.

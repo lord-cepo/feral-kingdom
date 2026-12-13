@@ -3,10 +3,15 @@ extends RefCounted
 const SNAPSHOT_PATH := "user://local_match_snapshot.json"
 const FORMAT_VERSION := 3
 
+## Local save, load and reset isolate custom matchups so other decks keep their snapshots.
+static func _path() -> String:
+	if NetworkSession.offline_keys == [[], []]: return SNAPSHOT_PATH
+	return "user://match_%s.json" % JSON.stringify(NetworkSession.offline_keys).sha256_text()
+
 ## Reports whether a previous local match snapshot is available at startup.
 ## LocalMatchController.start_match() checks this before loading the new match state.
 static func exists() -> bool:
-	return FileAccess.file_exists(SNAPSHOT_PATH)
+	return FileAccess.file_exists(_path())
 
 ## Allows saving only during an ongoing match at an idle Action boundary.
 ## LocalMatchController disables Save while rules or a provisional sacrificed-hero loss remain unresolved.
@@ -17,7 +22,7 @@ static func can_save() -> bool:
 ## The Save Snapshot HUD button calls this; unresolved runner work is rejected.
 static func save_snapshot() -> bool:
 	if not can_save(): return false
-	var file := FileAccess.open(SNAPSHOT_PATH, FileAccess.WRITE)
+	var file := FileAccess.open(_path(), FileAccess.WRITE)
 	if file == null: return false
 	file.store_string(JSON.stringify(_capture_state(), "\t"))
 	var write_succeeded := file.get_error() == OK
@@ -28,7 +33,7 @@ static func save_snapshot() -> bool:
 ## LocalMatchController.start_match() calls this after Match.start_local_match().
 static func load_snapshot() -> bool:
 	if not exists(): return false
-	var file := FileAccess.open(SNAPSHOT_PATH, FileAccess.READ)
+	var file := FileAccess.open(_path(), FileAccess.READ)
 	if file == null: return false
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
 	file.close()
@@ -40,7 +45,7 @@ static func load_snapshot() -> bool:
 ## LocalMatchController._reset_match() calls this before reloading the main scene.
 static func delete_snapshot() -> void:
 	if not exists(): return
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(SNAPSHOT_PATH))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_path()))
 
 ## Captures stable gameplay fields, stored properties, timed grants, and unresolved combat records as JSON-compatible values.
 ## save_snapshot() calls this only while no command or phase continuation is active.
@@ -362,7 +367,7 @@ static func _capture_fire_attacks() -> Array[Dictionary]:
 		result.append({"source": attack.source_id, "owner": attack.owner,
 			"origin": attack.origin_hex, "target": attack.target_hex,
 			"target_unit": attack.target_unit_id, "amount": attack.amount,
-			"pierce": attack.pierce, "instant": attack.instant,
+			"pierce": attack.pierce, "instant": attack.instant, "kindle": attack.kindle,
 			"turn": attack.declared_turn, "resolved": attack.resolved})
 	return result
 
@@ -432,6 +437,7 @@ static func _restore_combat_records(state: Dictionary) -> void:
 		attack.target_hex = int(saved.target)
 		attack.target_unit_id = int(saved.target_unit)
 		attack.amount = int(saved.amount)
+		attack.kindle = bool(saved.get("kindle", false))
 		attack.pierce = bool(saved.pierce)
 		attack.instant = bool(saved.instant)
 		attack.declared_turn = int(saved.turn)

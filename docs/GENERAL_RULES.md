@@ -47,7 +47,8 @@ Card wording explains those objects; it is not executable input.
 | 2.8 | Every card starts undeployed. |
 | 2.9 | The match format specifies a deployment allowance. Each deployment consumes one deployment counter. |
 | 2.10 | An army contains exactly one hero. Defeating a player's hero causes that player to lose and ends pending gameplay. Sacrifice is the explicit exception in timing: resolve its causal triggers/consequences first, allowing an explicit rescue. An unrescued hero still loses at settlement. |
-| 2.11 | The hero must be its player's first deployed card. If the chosen hero returns to hand, deploying it again is the only legal command at that player's settled Action window. Unchosen hero cards remain in reserve. |
+| 2.11 | Each player starts with exactly three active units including their hero. All six occupy different legal hexes. Evaluate region control on the empty board. Setup costs no actions or deployments, adds no Stun and fires no Deploy or Activate events. A returned hero must still be redeployed before other commands. |
+| 2.11a | For each side, take the shortest distance from its three units to the Front line. The larger minimum starts. Draw lots on equality. For example, distances 2, 3, 4 beat 1, 4, 4. |
 | 2.12 | A troop has no additional movement restriction beyond its own actions and effects. |
 | 2.13 | A temple is immovable: its position cannot change after deployment, including through forced movement. This is stronger than merely lacking Move. |
 | 2.14 | Actual life below 1 defeats a unit. Defeat preserves its identity for effects such as Revive. |
@@ -206,7 +207,7 @@ some general object interfaces still need implementation.
 | White Wolf | While inactive, adjacent friendly units gain +1 Bow damage and +1 Bow range. | Source condition NOT Active; friendly adjacency selector; Bow parameter contribution. |
 | Pyromaniac Beetle | While deployed, +2 magical to itself. | Continuous Magical(+2); never repeatedly increment a counter. |
 | Ironhide Boar Pup | After each Hit by this unit, gain +1 physical and +1 magical. | Hit trigger with actor SELF; persistent counter grants to SELF. |
-| Squirrel King | When this unit uses Fire, restore 1 current life to itself, capped at max life. | Fire target-stage declaration trigger with actor SELF; automatic ALL-on-SELF Mend. Heal follows the committed Fire use, without waiting for its attack to resolve (user ruling, 2026-10-19). |
+| Red Squirrel King | [S] Fire 1 at range 3. When this unit uses Fire, restore 1 current life to itself, capped at max life. | Fire costs one self-Stun and no player action. The automatic Mend triggers at declaration, before resolution. Default Walk 1 costs [AS]. |
 | Marching Giant | After its Move, lose 1 actual life. | Move-resolved trigger; one life-change consequence. |
 | Needle Peacock | After Wounding a unit, Stun that wounded unit for 1. | Wound trigger with actor SELF; Stun targets EVENT_TARGET. |
 | Tortoise Emperor | At your End, optionally Shield 1 all adjacent friendly units. | Phase trigger; optional costed phrase; friendly adjacency targets; ALL. |
@@ -260,7 +261,7 @@ Choose one legal unit unless the effect explicitly says all.
 
 | Term | Rule |
 | --- | --- |
-| **Deploy** | Put a permitted card from hand on a vacant allowed-region hex you control. Spend one deployment and one action; it enters inactive with one Stun. Deploy your hero first and redeploy it if it returns to hand. |
+| **Deploy** | Put a permitted card from hand on a vacant allowed-region hex you control. Spend one deployment and one action. It enters inactive with one Stun. Redeploy a returned hero first. Opening placement is free. |
 | **Reset** | Restore the chosen unit's printed life, actions, triggers, statics, passives, deployment regions and control bonus. Remove wounds, counters, upgrades, timed grants and copies. Preserve owner, location, card state and activity. Any unit, including a hero, enemy, self or defeated unit, can be selected unless restricted. |
 | **Revive** | Return another friendly defeated non-hero to its owner's hand at printed state and full printed life. Emits Revive and Return. |
 | **Return** | Put the selected deployed unit in its owner's hand as an inactive printed card at full printed life. Clear wounds, acquired counters, upgrades, copied effects, pending grants and field history. The card keeps its owner and roster identity. Board Return accepts self, heroes and either owner subject to its selector, clears position and cancels departed Bash encounters. Return emits its own occurrence. |
@@ -293,7 +294,7 @@ for the Revive keyword itself.
   does not grant actions, deploy a card, or increase the format's base allowance.
 - Rat Dark Mage's own death chooses one unit to Reset. The defeated source can
   still resolve its captured trigger and can be chosen itself.
-- Rat Musketeer observes an enemy Die, then chooses another friendly defeated
+- Rat Musketeer observes an enemy Die within two, then chooses another friendly defeated
   non-hero to Revive. Disabling an enemy does not satisfy the death event.
 - Rat Thief's Wound chooses one effect from that exact wounded target, including
   a target defeated by the wound. Copy does not remove that target's effect.
@@ -340,7 +341,7 @@ change later results.
 | 6.3 | Stun recovery / activation | At your Start, your hero removes one Stun counter from each friendly deployed unit with positive Stun, including itself; this changes only counters, not activity. At your End, after End effects and choices, automatically activate each of your inactive deployed units with no Stun counters. Emit Activate only for units that actually become active; their followups finish before turn cleanup/switch. This automatic activation does not affect opposing units or remove Stun. |
 | 6.4 | Walk / Move(N) | Follow a free adjacent path of at most N steps to a valid destination. Walk and Move name the same operation here. |
 | 6.5 | Fly(N) | Reach a valid destination within N, ignoring intermediate occupancy. |
-| 6.6 | Movement defaults | Every non-temple has an implicit Walk 1 unless an ordinary Walk/Move or Fly action is explicit. Explicit Move 0 suppresses the default; Fly replaces it. The default is an available action but is hidden from compact hex infos. Triggered movement does not replace an ordinary movement action. No friendly-occupied landing or entry into an existing Bash. Temples cannot move. |
+| 6.6 | Movement defaults | Every non-temple has an implicit Walk 1 unless an ordinary Walk/Move or Fly action is explicit. Explicit Move 0 suppresses the default; Fly replaces it. The default stays playable. Card and hex descriptions omit ordinary [AS] Walk 1 and show exceptions such as [S] Walk 1. Triggered movement does not replace an ordinary movement action. No friendly-occupied landing or entry into an existing Bash. Temples cannot move. |
 | 6.7 | Damage kinds | Physical: Bash, Bow, Gore attack. Magical: Fire, Cannon, Bomb explosion. Use only the applicable modifier. |
 | 6.8 | Delayed attacks | Normally resolve in the following opposing turn's Combat, after its response window. Instant changes timing. Black magic can damage either player. |
 | 6.9 | Captured targets | Capture value, origin, destination, controller. JS Bow/Fire also capture an existing victim ID; it must remain at that hex. A replacement is not hit. An initially empty target can catch a later occupant. |
@@ -523,3 +524,17 @@ enemy-controlled hexes with all other deployment requirements intact.
 Compulsory Bash restricts a Walk to legal enemy landings if at least one exists.
 It neither forces a command nor changes ordinary path and occupancy rules.
 See [Frontier units](FRONTIER_UNITS.md) for the affected cards and timing.
+
+### Targeting and counter payments (FK-19)
+
+Choose positive X up to the available projectiles before selecting Cannon X/X.
+Confirming the endpoint spends [AS] and X projectiles together. Cancelling
+the preview spends nothing. Target reactions precede impact, Hit means contact
+and Wound requires positive life loss. Resolve each affected unit separately.
+See [FK-19](RULINGS.md#fk-19---target-hit-and-wound-rewards) for card interactions.
+
+### Card wording and combat roles
+
+Use Bash for either participant, Charge for the entering attacker and Endure for the defender. Bashing, Charging and Enduring last while the encounter is unresolved. The defender can refer to the attacker even when both share one hex.
+
+Fire declaration happens before resolution, including on an empty hex. Kindle (K) awards the Fire user one Ember when Fire makes contact and the recipient survives. Misses, immunity and lethal Fire give none. See [card wording](../skills/feral-card-wording/SKILL.md) and [the current roster](Card-effects-Jerboa-to-Wild-Tamia.md).

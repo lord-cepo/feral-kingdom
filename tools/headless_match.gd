@@ -2,7 +2,7 @@ extends Node
 
 const Harness = preload("res://scripts/runtime/headless_match.gd")
 const SnapshotStore = preload("res://scripts/runtime/match_snapshot.gd")
-const FORMAT := 3
+const FORMAT := 4
 const ACTIONS := 1
 const DEPLOYMENTS := 8
 const LIMIT := 4000
@@ -13,6 +13,7 @@ func _ready() -> void:
 	_run.call_deferred()
 
 
+## Seed the opening draw independently of decision sampling. Version 3 starts with an empty board.
 ## Parses the record/replay CLI, runs the harness, then exits with a useful process status.
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -23,7 +24,7 @@ func _run() -> void:
 	var expected: Dictionary = {}
 	if replay:
 		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(args[1]))
-		if not data is Dictionary or data.get("format") != FORMAT or not data.get("decisions") is Array:
+		if not data is Dictionary or data.get("format") not in [3, FORMAT] or not data.get("decisions") is Array:
 			_fail("Invalid or unsupported trace.")
 			return
 		expected = data
@@ -32,7 +33,9 @@ func _run() -> void:
 		_fail("Invalid trace seed.")
 		return
 	var harness := Harness.new()
-	if not harness.start(CardCatalogue.starter_army(), ACTIONS, DEPLOYMENTS):
+	var legacy := int(expected.get("format", FORMAT)) == 3
+	var tie := 1 + (seed_text.sha256_text().left(6).hex_to_int() & 1)
+	if not harness.start(CardCatalogue.starter_army(), ACTIONS, DEPLOYMENTS, tie, legacy):
 		_fail("Could not start the starter match.")
 		return
 	var trace := _play(harness, seed_text, expected)
@@ -52,7 +55,7 @@ func _run() -> void:
 	get_tree().quit(0 if trace.result == "finished" else 2)
 
 
-## Plays one seeded match or consumes the recorded options, comparing live decisions as replay progresses.
+## Plays one seeded match or consumes recorded options, retaining the original setup format.
 ## Returns a serializable result to _run(); a decision cap and a stalled runner are distinct from a rules victory.
 func _play(harness: Harness, seed_text: String, expected: Dictionary) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
@@ -91,7 +94,7 @@ func _play(harness: Harness, seed_text: String, expected: Dictionary) -> Diction
 			return {}
 		decisions.append(entry)
 	return {
-		"format": FORMAT,
+		"format": int(expected.get("format", FORMAT)),
 		"seed": seed_text,
 		"actions": ACTIONS,
 		"deployments": DEPLOYMENTS,

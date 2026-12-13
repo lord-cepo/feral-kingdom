@@ -1,9 +1,11 @@
 ## Reuses the approved-roster fixture helpers; this scene runs only the three new hero regressions when explicitly requested with TEST.
 extends "res://tests/synergy_units_test.gd"
 
-## Dedicated entry point covers the crowned heroes and the shared hover and hex formatting conventions.
+## Dedicated entry point covers the crowned heroes, Red King's Fire cost and shared cost notation.
 func _ready() -> void:
 	Match.action_event.connect(record)
+	test_red_king_fire()
+	test_mole_king_bomb()
 	test_king_supply()
 	test_king_shield()
 	test_king_loaded_aura()
@@ -21,6 +23,38 @@ func _ready() -> void:
 	test_final_trigger_wording()
 	print("Crowned heroes: %d checks, %d failures" % [checks, failures])
 	get_tree().quit(0 if failures == 0 else 1)
+
+## Red King pays only self-Stun for his own Fire. Neither a rejected command nor another King's shot heals him.
+func test_red_king_fire() -> void:
+	fixture()
+	var king := add(CardCatalogue.squirrel_king(1), 0)
+	var rival := add(CardCatalogue.squirrel_king(2), 2)
+	king.actual_life -= 1
+	rival.actual_life -= 1
+	var source := TargetRef.unit(king.iun)
+	var fire := king.effects[0]
+	check(not Match.rules_runner.submit(rival.effects[0], TargetRef.unit(rival.iun)), "Opponent cannot fire out of turn")
+	check(Match.pending_attacks.is_empty() and rival.active and rival.actual_life == 3, "Rejected Fire neither pays nor heals")
+	check(Match.rules_runner.submit(fire, source) and choose(source) and choose(TargetRef.hex(2)), "Owner pays activity and chooses a Fire hex")
+	check(not king.active and king._counter_value(&"stun") == 1 and Match.players[1].actions_remaining == 20, "Fire pays S without spending A")
+	check(king.actual_life == 4 and rival.actual_life == 3 and Match.pending_attacks.size() == 1, "Only the firing King heals at declaration")
+	check(not Match.rules_runner.submit(fire, source), "Inactive King cannot repeat Fire")
+	check(EffectText.describe_effect(fire, king).begins_with("[lb]S[rb]:"), "Red King Fire shows S")
+	for action in [king.effects[1], Collection.fire_DR(1, 3), Collection.bow_DR(1, 3)]:
+		check(EffectText.describe_effect(action, king).begins_with("[lb]AS[rb]:"), "Default Walk, Fire and Bow show AS")
+
+## Both owners can throw a damage-three bomb at range three, never at four or out of turn.
+func test_mole_king_bomb() -> void:
+	for owner in [1, 2]:
+		fixture()
+		var king := add(CardCatalogue.mole_artificer(owner), 0)
+		var ref := TargetRef.unit(king.iun)
+		Match.active_player = 3 - owner
+		check(not Match.rules_runner.submit(king.effects[0], ref), "Opponent cannot throw the King's bomb")
+		Match.active_player = owner
+		check(Match.rules_runner.submit(king.effects[0], ref) and choose(ref) and not choose(TargetRef.hex(4)) and choose(TargetRef.hex(3)), "Bomb reaches exactly three")
+		var bomb := Match.bomb_at(3)
+		check(bomb != null and bomb.owner == owner and bomb.damage == 3 and Match.bomb_at(4) == null, "Bomb retains owner and damage")
 
 ## Supply creates ammunition on an adjacent friend of any unit type and pays action/activity once.
 func test_king_supply() -> void:
@@ -50,7 +84,7 @@ func test_king_shield() -> void:
 	check(choose(TargetRef.unit(friend.iun)) and friend._counter_value(&"temp_physical") == 2, "Fortify grants Shield 2 to the exact chosen friend")
 	check(king._counter_value(&"temp_physical") == 0 and friend._counter_value(&"physical") == 0, "Fortify neither shields the source automatically nor writes permanent physical")
 
-## Loaded-neighbour protection reads current ammunition for every friendly type without accumulation or source protection.
+## Global protection follows ammunition for all friendly recipients, including the King.
 func test_king_loaded_aura() -> void:
 	fixture()
 	var king := add(HeroCatalogue.grey_squirrel_king(1), 1)
@@ -61,14 +95,15 @@ func test_king_loaded_aura() -> void:
 	friend._change_action_counter(UnitInfo.PROJECTILE_COUNTER, 1)
 	enemy._change_action_counter(UnitInfo.PROJECTILE_COUNTER, 1)
 	check(aura.evaluate(king.iun, friend.iun) == Vector2i(1, 0) and aura.evaluate(king.iun, enemy.iun) == Vector2i.ZERO, "Loaded friendly troop receives exactly +1 physical")
-	check(aura.evaluate(king.iun, king.iun) == Vector2i.ZERO, "Loaded aura excludes hero SELF")
+	king._change_action_counter(UnitInfo.PROJECTILE_COUNTER, 1)
+	check(aura.evaluate(king.iun, king.iun) == Vector2i(1, 0), "Loaded source counts as a friend")
 	friend.type = Enum.type.TEMPLE
 	check(aura.evaluate(king.iun, friend.iun) == Vector2i(1, 0), "Loaded friendly temple receives protection")
 	friend.type = Enum.type.HERO
 	check(aura.evaluate(king.iun, friend.iun) == Vector2i(1, 0), "Loaded friendly hero receives protection")
 	friend.type = Enum.type.TROOP
 	friend.ihx = 4
-	check(aura.evaluate(king.iun, friend.iun) == Vector2i.ZERO, "Moving outside adjacency removes aura")
+	check(aura.evaluate(king.iun, friend.iun) == Vector2i(1, 0), "Distance does not remove loaded protection")
 	friend.ihx = 2
 	friend._change_action_counter(UnitInfo.PROJECTILE_COUNTER, -1)
 	check(aura.evaluate(king.iun, friend.iun) == Vector2i.ZERO and friend._counter_value(&"physical") == 0, "Spending last Projectile removes live bonus without counter mutation")
@@ -153,7 +188,7 @@ func test_continuous_cue_eligibility() -> void:
 	friend._change_action_counter(UnitInfo.PROJECTILE_COUNTER, 1)
 	check(observer.active_rules(king).size() == 1, "Eligible friend lights exactly the source's continuous rule")
 	friend.ihx = 4
-	check(observer.active_rules(king).is_empty(), "Leaving range removes continuous star eligibility")
+	check(observer.active_rules(king).size() == 1, "Distant loaded friends keep the star visible")
 	friend.ihx = 2
 	friend._change_action_counter(UnitInfo.PROJECTILE_COUNTER, -1)
 	check(observer.active_rules(king).is_empty(), "Losing recipient condition removes continuous star eligibility")
@@ -197,7 +232,7 @@ func test_queen_sacrifice() -> void:
 	check(friend.ihx < 0 and queen._counter_value(&"temp_physical") == 1 and queen._counter_value(&"temp_magical") == 1, "Captured departure within two grants Shield 1 and Mshield 1 after removal")
 	check(queen.active and queen._counter_value(&"stun") == 0 and Match.players[1].actions_remaining == 20, "Sacrifice reward is mandatory and costs no action or activity")
 
-## Wounded-source aura includes all other adjacent friendly types and disappears on healing or source departure.
+## Wounded-source aura includes all friendly types and the Queen and disappears on healing or source departure.
 func test_queen_aura() -> void:
 	fixture()
 	var queen := add(HeroCatalogue.marmot_queen(1), 0)
@@ -207,14 +242,14 @@ func test_queen_aura() -> void:
 	check(aura.evaluate(queen.iun, friend.iun) == Vector2i.ZERO, "Full-life Queen grants no magical support")
 	queen.actual_life = 5
 	check(aura.evaluate(queen.iun, friend.iun) == Vector2i(0, 1), "Wounded Queen grants +1 magical to adjacent troop")
-	check(aura.evaluate(queen.iun, enemy.iun) == Vector2i.ZERO and aura.evaluate(queen.iun, queen.iun) == Vector2i.ZERO, "Wounded aura excludes enemies and SELF")
+	check(aura.evaluate(queen.iun, enemy.iun) == Vector2i.ZERO and aura.evaluate(queen.iun, queen.iun) == Vector2i(0, 1), "Wounded aura excludes enemies but includes SELF")
 	friend.type = Enum.type.TEMPLE
 	check(aura.evaluate(queen.iun, friend.iun) == Vector2i(0, 1), "Wounded aura includes friendly temples")
 	friend.type = Enum.type.HERO
 	check(aura.evaluate(queen.iun, friend.iun) == Vector2i(0, 1), "Wounded aura includes friendly heroes")
 	friend.type = Enum.type.TROOP
 	friend.ihx = 2
-	check(aura.evaluate(queen.iun, friend.iun) == Vector2i.ZERO, "Wounded aura requires exact adjacency")
+	check(aura.evaluate(queen.iun, friend.iun) == Vector2i(0, 1), "Wounded aura reaches distant friends")
 	friend.ihx = 1
 	queen.actual_life = 6
 	check(aura.evaluate(queen.iun, friend.iun) == Vector2i.ZERO, "Healing Queen to full removes support")
@@ -244,7 +279,7 @@ func test_hex_effect_labels() -> void:
 	var formatter := preload("res://scripts/ui/hex_effect_text.gd")
 	var grey := HeroCatalogue.grey_squirrel_king(1)
 	var grey_rows := formatter.rows(grey, 3)
-	check(grey.effects[0].implicit and grey_rows.has("2" + GameIcons.bb(&"shield", 1, 30) + "2"), "Grey King hides default Walk and shows Shield strength and range")
+	check(grey.effects[0].implicit and grey_rows.has("[lb]AS[rb] +2" + GameIcons.bb(&"shield", 1, 30) + "2"), "Grey King hides default Walk and shows Shield cost, strength and range")
 	var red := CardCatalogue.squirrel_king(1)
 	var heart := GameIcons.bb(&"heart", 1, 30)
 	check(formatter.effect_label(red.trigger_effects[0], red) == GameIcons.bb(&"fire", 1, 30) + ":" + heart, "Red King shows Fire into healing")
@@ -252,11 +287,11 @@ func test_hex_effect_labels() -> void:
 	var growth := formatter.effect_label(explorer.trigger_effects[0], explorer)
 	check(growth.begins_with(heart + ":+X/") and growth.contains("+Y"), "Explorer shows both captured life components")
 	var doctor := CardCatalogue.red_squirrel_doctor(1)
-	check(formatter.rows(doctor, 3).has("Up life"), "Doctor names its life effect")
+	check(formatter.rows(doctor, 3).has("[lb]AS[rb] Up life"), "Doctor names its life effect and action cost")
 	var merchant := AdventurerCatalogue.guinea_pig_merchant(1)
 	var merchant_rows := formatter.rows(merchant, 3)
-	check(merchant_rows.has(GameIcons.bb(&"die", 1, 30) + ":Soul") and merchant_rows.has("Soul: Pierce") \
-		and merchant_rows.has("Soul: Instant"), "Merchant shows the Soul source and both spends")
+	check(merchant_rows.has(GameIcons.bb(&"die", 1, 30) + ":+1 Soul") and merchant_rows.has("[lb]AS[rb] -1 Soul: Pierce") \
+		and merchant_rows.has("[lb]AS[rb] -1 Soul: Instant"), "Merchant shows the Soul source and both spends")
 	check(formatter.rows(merchant, 2, [merchant.trigger_effects[0]])[0].begins_with("[color=#ffd84a]"), "A fired rule remains visible even when the hex runs out of rows")
 	for unit in CardCatalogue.all_units(1):
 		for effect in unit.effects + unit.trigger_effects:
@@ -267,16 +302,19 @@ func test_hex_effect_labels() -> void:
 ## Shared formatting retains compact numeric rules/costs and the distinct native Mshield asset without altering effects.
 func test_hover_conventions_and_mshield() -> void:
 	var king := HeroCatalogue.grey_squirrel_king(1)
+	check(not "\n".join(EffectText.unit_lines(king)).contains(GameIcons.action_path(&"move")), "Ordinary Walk 1 is implicit")
+	var rogue := AdventurerCatalogue.dormouse_rogue(1)
+	check(EffectText.unit_lines(rogue)[2].begins_with("[lb]S[rb]:") and EffectText.unit_lines(rogue)[2].contains(GameIcons.action_path(&"move")), "Special Walk 1 remains visible")
 	var supply := EffectText.describe_effect(king.effects[1], king)
 	check(supply.begins_with("[lb]AS[rb]:") and supply.contains("adjacent friend"), "Written consequences show explicit default AS before the colon")
 	var shield := EffectText.describe_effect(king.effects[2], king)
-	check(shield.contains(GameIcons.action_path(&"shield")) and not shield.contains("units on") and not shield.contains("AS"), "Default numeric Shield uses amount/icon/range shorthand")
+	check(shield.contains(GameIcons.action_path(&"shield")) and not shield.contains("units on") and shield.begins_with("[lb]AS[rb]:"), "Numeric Shield includes AS before amount/icon/range")
 	var red := CardCatalogue.squirrel_king(1)
 	var trigger := EffectText.describe_effect(red.trigger_effects[0], red)
 	check(trigger.begins_with("this unit ") and not trigger.contains("any hex"), "Unrestricted action triggers omit redundant destination wording")
 	var tamia := CardCatalogue.wild_tamia(1)
 	var conversion := EffectText.describe_effect(tamia.effects[1], tamia)
-	check(conversion.begins_with("[lb]AS[rb] disable ") and conversion.ends_with(": +1 deploy"), "Disable conversion shares cost-before-colon notation")
+	check(conversion.begins_with("[lb][rb] disable ") and conversion.ends_with(": +1 deploy"), "Disable conversion shares cost-before-colon notation")
 	check(GameIcons.action_path(&"mshield") != GameIcons.action_path(&"shield"), "Magical protection uses a distinct purple icon")
 	var cue := preload("res://scripts/board/board_trigger.gd").new()
 	cue.setup(null, king, 0, "mshield", 1.5)
@@ -291,7 +329,7 @@ func test_additional_hover_conventions() -> void:
 	check(contact_text.contains("hits:") and not contact_text.contains("any unit"), "Wild contact trigger omits an unrestricted victim")
 	var marmot := CardCatalogue.wild_marmot(1)
 	var return_text := EffectText.describe_effect(marmot.effects[1], marmot)
-	check(return_text.begins_with("[lb]AS[rb]: return "), "Marmot Return retains its actual action and activity costs")
+	check(return_text.begins_with("[lb][rb] return ") and return_text.contains("+2"), "Marmot pays only Return for +2 Mshield")
 	var lemming := CardCatalogue.wild_lemming(1)
 	var fire_text := EffectText.describe_effect(lemming.effects[0], lemming)
 	check(fire_text.contains("1F") and fire_text.contains("enemy") and not fire_text.contains("hexes occupied"), "Instant Fire keeps enemy ownership without exposing projection terminology")
@@ -300,7 +338,7 @@ func test_additional_hover_conventions() -> void:
 	var warrior := SynergyCatalogue.grey_squirrel_warrior(1)
 	check(EffectText.describe_effect(warrior.effects[1], warrior).contains("1/0 " + GameIcons.bb(&"upgrade") + " 2"), "Upgrade distinguishes its damage/range pair from recipient reach")
 	var soul_text := EffectText.describe_effect(warrior.trigger_effects[0], warrior)
-	check(soul_text.contains("wounds with ") and not soul_text.contains("if the contact"), "Attack-family guards share concise Wound wording while retaining the Bow restriction")
+	check(soul_text.contains("friend") and soul_text.contains(" hits:"), "Warrior has no family or damage restriction")
 	var guard := SynergyCatalogue.grey_squirrel_guardian(1)
 	var guard_text := " ".join(EffectText.unit_lines(guard))
 	check(guard_text.contains("with +3 or more physical have") and not guard_text.contains("adjacent"), "Guardian wording exposes the global physical threshold")
@@ -314,14 +352,14 @@ func test_compound_wording() -> void:
 	var sentinel := SynergyCatalogue.chinchilla_sentinel(1)
 	check(" ".join(EffectText.unit_lines(sentinel)).contains("adjacent unit deployment does not trigger any ability"), "Sentinel text describes whole-event suppression")
 	var rogue := AdventurerCatalogue.dormouse_rogue(1)
-	check(EffectText.describe_effect(rogue.effects[0], rogue).contains("transfer one counter from adjacent "), "Rogue theft is described as a transfer")
+	check(EffectText.describe_effect(rogue.effects[0], rogue).contains("[lb]A[rb] -1 counter from adjacent "), "Rogue theft is described as a transfer")
 	check(EffectText.describe_effect(rogue.effects[1], rogue).contains("-1 counter: defeat an enemy"), "Rogue defeat retains its counter payment")
 	var hunter := AdventurerCatalogue.tamia_hunter(1)
-	check(EffectText.describe_effect(hunter.effects[0], hunter).contains("-1 counter on adjacent ") and EffectText.describe_effect(hunter.effects[0], hunter).ends_with("reset 2"), "Hunter exposes counter-host and Reset radius")
+	check(EffectText.describe_effect(hunter.effects[0], hunter).contains("-1 counter from adjacent ") and EffectText.describe_effect(hunter.effects[0], hunter).ends_with("Reset within 2"), "Hunter exposes counter-host and Reset radius")
 	var shaman := AdventurerCatalogue.porcupine_shaman(1)
 	check(EffectText.describe_effect(shaman.effects[1], shaman).ends_with("return two bashing units"), "Shaman hides duplicate choices without omitting its two participants")
 	var summoner := AdventurerCatalogue.mouse_summoner(1)
-	check(EffectText.describe_effect(summoner.effects[1], summoner).ends_with("deploy friend on target"), "Summoner retains target-hex deployment wording")
+	check(EffectText.describe_effect(summoner.effects[1], summoner).ends_with("deploy a friend on the returned unit's former hex"), "Summoner retains target-hex deployment wording")
 	var cleric := AdventurerCatalogue.guinea_pig_cleric(1)
 	check(EffectText.describe_effect(cleric.effects[0], cleric).contains("+1 existing counter on adjacent "), "Cleric text preserves existing-counter eligibility")
 	var bard := AdventurerCatalogue.tamia_bard(1)
@@ -329,11 +367,11 @@ func test_compound_wording() -> void:
 	var scout := AdventurerCatalogue.jerboa_scout(1)
 	check(EffectText.describe_effect(scout.effects[0], scout).begins_with("[lb]A[rb]:") and not RuleGuide.STICKERS.has("T"), "Activity-exempt actions use A cost notation without a visible Tireless sticker")
 
-## History guards describe the two clarified trigger anchors once, retaining the Jester's Instant Bow and Blue Mage target identity.
+## History guards describe the two clarified trigger anchors once, retaining the Jester's piercing Bow and Blue Mage target identity.
 func test_final_trigger_wording() -> void:
 	var blue := SynergyCatalogue.tamia_blue_mage(1)
 	var blue_text := EffectText.describe_effect(blue.trigger_effects[0], blue)
-	check(blue_text.begins_with("another friend Stuns any stunned unit:") and blue_text.contains("to target"), "Blue Mage text preserves another actor and exact captured target")
+	check(blue_text.begins_with("another friend Stuns any stunned unit:") and blue_text.contains("to that unit"), "Blue Mage text preserves another actor and exact captured target")
 	var jester := AdventurerCatalogue.jerboa_jester(1)
 	var jester_text := EffectText.describe_effect(jester.trigger_effects[0], jester)
-	check(jester_text.begins_with("enemy gains control of this unit's region: 2F") and not jester_text.contains("if "), "Jester folds its captured own-region condition into its trigger and keeps Instant Bow 2/2")
+	check(jester_text.contains("enters this unit's region and gains control of it: 3P") and jester_text.ends_with("to that enemy"), "Jester identifies the entering enemy and shows Pierce")

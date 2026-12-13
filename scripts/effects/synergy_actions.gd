@@ -52,6 +52,25 @@ static func add_counter(subject: TargetRef, target: TargetRef, key: StringName, 
 	Match.rules_runner.end_boundary()
 	return true
 
+## Jester can double stored counters on another deployed unit of either side. Derived values and flags are excluded.
+static func can_double_counters(subject: TargetRef, target: TargetRef) -> bool:
+	return subject.has_hex() and target.has_hex() and not subject.same(target)
+
+## The Jester command snapshots signed values before changing them. Publish each change once inside one rules boundary.
+static func double_counters(subject: TargetRef, target: TargetRef) -> bool:
+	if not can_double_counters(subject, target): return false
+	var changes := {}
+	for prop in Match.get_unit(target.id).props:
+		if prop.increment == Enum.p_increment.COUNTER and prop.value != 0:
+			changes[prop.name] = prop.value
+	Match.rules_runner.begin_boundary()
+	for key in changes:
+		Action.change_counter(subject, TargetRef.property(target, key), changes[key])
+	Match.refresh_control()
+	Match.state_changed.emit()
+	Match.rules_runner.end_boundary()
+	return true
+
 ## Counter-transfer destination selection requires a different deployed host and a real positive selected counter on the donor.
 static func can_transfer_counter(subject: TargetRef, target: TargetRef, donor_id: int, key: StringName, amount: int) -> bool:
 	if not can_add_counter(subject, target, key, amount) or target.id == donor_id: return false

@@ -74,13 +74,15 @@ func test_tamia_and_both_disable_triggers() -> void:
 	var enemy := plain(2, -1)
 	var hero := plain(1, -1)
 	hero.type = Enum.type.HERO
+	var commander := plain(1, 5)
+	commander.type = Enum.type.HERO
+	Match.players[1].selected_hero_id = commander.iun
 	check(Match.rules_runner.submit(tamia.effects[1], TargetRef.unit(tamia.iun)), "Tamia submits its reserve conversion")
-	check(choose(TargetRef.unit(tamia.iun)), "Tamia pays ordinary self-Stun")
 	check(not choose(TargetRef.unit(hero.iun)) and not choose(TargetRef.unit(enemy.iun)), "Tamia excludes heroes and enemy hand cards")
 	check(choose(TargetRef.unit(reserve.iun)), "Tamia selects a friendly non-hero in hand")
 	check(reserve.t_state == Enum.t_state.DEFEATED and reserve.actual_life == 5, "Disable preserves health while moving hand to defeated")
-	check(Match.players[1].deployments_remaining == 4 and Match.players[1].actions_remaining == 9 and tamia._counter_value(&"stun") == 1, "Tamia grants one deployment and spends one action/activity")
-	check(red.effective_action_values(&"cannon", [2, 2]) == [3, 2] and red.actual_life == 2, "Friendly Disable permanently raises only red Mara's Cannon damage")
+	check(Match.players[1].deployments_remaining == 4 and Match.players[1].actions_remaining == 10 and tamia.active and tamia._counter_value(&"stun") == 0, "Tamia spends only the hand card")
+	check(red.effective_action_values(&"cannon", [2, 2]) == [3, 3] and red.actual_life == 2, "Friendly Disable raises Cannon damage and range")
 	check(blue.actual_life == 3 and blue.max_life == 3 and blue.action_counter(UnitInfo.CANNON_DAMAGE_COUNTER) == 0, "The same Disable grows opposing Mara's health rather than Cannon")
 	check(not events.any(func(event: EffectEvent) -> bool: return event.action in [&"die", &"return_to_hand"]), "Disable does not invent death or Return triggers")
 	check(not Action.disable(TargetRef.unit(tamia.iun), TargetRef.unit(reserve.iun)) and red.action_counter(UnitInfo.CANNON_DAMAGE_COUNTER) == 1, "A repeated Disable of the same defeated card cannot retrigger growth")
@@ -96,7 +98,7 @@ func test_tamia_eligibility() -> void:
 	check(not Match.rules_runner.command_available(tamia.effects[1], TargetRef.unit(tamia.iun)) and tamia.active, "No hand recipient does not pay or offer Tamia's action")
 	var temple := plain(1, -1)
 	temple.type = Enum.type.TEMPLE
-	check(Match.rules_runner.submit(tamia.effects[1], TargetRef.unit(tamia.iun)) and choose(TargetRef.unit(tamia.iun)), "A friendly temple makes conversion available")
+	check(Match.rules_runner.submit(tamia.effects[1], TargetRef.unit(tamia.iun)) , "A friendly temple makes conversion available")
 	check(not choose(TargetRef.unit(deployed.iun)) and not choose(TargetRef.unit(defeated.iun)), "Tamia excludes deployed and defeated friends")
 	check(choose(TargetRef.unit(temple.iun)) and temple.t_state == Enum.t_state.DEFEATED, "A non-hero temple in hand can be disabled")
 
@@ -151,7 +153,7 @@ func test_grey_squirrel() -> void:
 	check(not choose(TargetRef.unit(grey.iun)) and not choose(TargetRef.unit(enemy.iun)) and not choose(TargetRef.unit(distant.iun)), "Only another exact-distance-one friend is legal")
 	check(choose(TargetRef.unit(archer.iun)), "Grey chooses its adjacent friend")
 	check(not grey.active and grey._counter_value(&"stun") == 1 and Match.players[1].actions_remaining == 10, "[S] pays self-Stun without spending a player action")
-	check(archer.effective_bow_bonus() == Vector2i(1, 0) and archer.bow_damage_bonus == 0 and archer.timed_grants.size() == 1, "Grey's recipient gets a timed damage-only bonus, not permanent counters")
+	check(archer.effective_bow_bonus() == Vector2i.ONE and archer.bow_damage_bonus == 0 and archer.timed_grants.size() == 1, "Grey's recipient gets a timed damage and range bonus, not permanent counters")
 	check(CombatResolver.declare_bow(TargetRef.unit(archer.iun), TargetRef.hex(enemy.ihx), 1, 4, false, false, true) and Match.pending_bow_attacks.back().amount == 2, "Bow captures Grey's applied damage bonus")
 	Match.expire_timed_grants(1, Match.turn_number)
 	check(archer.effective_bow_bonus() == Vector2i.ZERO and Match.pending_bow_attacks.back().amount == 2, "End expiry removes future bonus without changing a captured Bow")

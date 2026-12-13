@@ -11,12 +11,12 @@ troop without printed Walk/Fly receives the existing implicit Walk 1.
 
 | Unit | Life | Regions | Actions | Triggers/state |
 | --- | --- | --- | --- | --- |
-| Wild Marmot | 2 | S | Walk 2; Return another adjacent friendly unit | Adjacency is exactly distance 1, not the same hex. |
-| Wild Jerboa | 1 | I | Pull 1, range 2 | When an enemy declares Bash against this unit, Return that exact attacker. |
+| Wild Marmot | 2 | S | [S] Walk 1. [] Return an adjacent friend: +2 Mshield | Adjacency is exactly distance 1, not the same hex. |
+| Wild Jerboa | 1 | I | [S] Pull 1, range 2 | When this unit Endures, Return that exact attacker. |
 | Wild Dormouse | 2 | F | Bow 2, range 2 | On own Deploy, Return one unit at exactly distance 1, of either owner. |
-| Wild Chinchilla | 1 | SI | Fire 2, range 2 | On own Deploy, +1 remaining deployment. On own Die, Return a deployed friendly unit, then deploy this unit at full current maximum health on that card's former hex. |
-| Wild Lemming | 2 | oI | Instant Fire 1 against a deployed enemy, unlimited range | On own Deploy, +3 Stun counters, in addition to the normal deployment Stun: four total from a clean hand. |
-| Wild Porcupine | 3 | SI | Bow 3, range 1; [AS] remove X of one counter kind from a deployed friendly unit, gain X Soul; [AS] pay X Soul, Stun one deployed enemy for X, unlimited range | Printed Soul starts at zero. X is a chosen positive integer. |
+| Wild Chinchilla | 1 | SI | Fire 2, range 2 | On own Deploy, +1 remaining deployment. On own Die, you may Return a deployed friendly unit, then deploy this unit at full current maximum health on that card's former hex. |
+| Wild Lemming | 2 | oI | Instant Fire 1 against a deployed enemy, unlimited range | [S] -X Embers from another friend: +X Embers to this unit. |
+| Wild Porcupine | 3 | SI | [AS] remove X of one counter kind from a deployed friendly unit, gain X Soul; [AS] pay X Soul, Stun one deployed enemy for X, unlimited range | Printed Soul starts at zero. X is a chosen positive integer. |
 | Wild Hedgehog | 2 | I | Walk 2 | When this unit receives Hit, gain +1 persistent physical and +1 persistent magical counter. |
 | Wild Flying Squirrel | 1 | S | [A2S]: Fly 3 | While bashing, +3 physical/+0 magical, derived rather than stored. |
 

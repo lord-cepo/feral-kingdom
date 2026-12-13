@@ -22,6 +22,7 @@ func _ready() -> void:
 	test_chinchilla_and_knight()
 	test_tamia_archers()
 	test_ember_capture()
+	test_kindle_snapshot()
 	test_fire_contact_payoffs()
 	test_cannon_contact_payoffs()
 	test_blue_mage()
@@ -93,7 +94,14 @@ func contact(action: StringName, actor: UnitInfo, victim: UnitInfo, kind: String
 		{"kind": kind, "damage": damage}))
 
 ## Archer awards stored control only on its own Wound; effective physical does not enter regional strength.
+## The Archer pierces at two and cannot lock a victim at three.
 func test_control_archer() -> void:
+	fixture()
+	var shooter := add(SynergyCatalogue.grey_squirrel_archer(1), 0)
+	plain(2, 2)
+	plain(2, 3)
+	check(Match.rules_runner.submit(shooter.effects[0], TargetRef.unit(shooter.iun), true) and not choose(TargetRef.hex(3)) and choose(TargetRef.hex(2)), "Bow range two")
+	check(Match.pending_bow_attacks.size() == 1 and Match.pending_bow_attacks[0].pierce, "Archer declares Pierce")
 	fixture()
 	var archer := add(SynergyCatalogue.grey_squirrel_archer(1), 0)
 	var friend := plain(1, 1)
@@ -109,7 +117,7 @@ func test_control_archer() -> void:
 	contact(&"wound", archer, enemy)
 	check(archer._counter_value(UnitInfo.CONTROL_COUNTER) == 0, "Return clears control and hand archer cannot capture new wounds")
 
-## Naturalist's [2S] costs no action; the separate Reset remains ordinary [AS] and exact adjacent-friendly selection.
+## Naturalist's [2S] costs no action; the separate Reset remains ordinary [AS] and allows either owner within two.
 func test_naturalist() -> void:
 	fixture()
 	var unit := add(SynergyCatalogue.grey_squirrel_naturalist(1), 0)
@@ -118,10 +126,12 @@ func test_naturalist() -> void:
 	check(choose(TargetRef.unit(unit.iun)) and choose(TargetRef.unit(enemy.iun)), "Naturalist pays SELF and selects hostile recipient")
 	check(unit._counter_value(&"stun") == 2 and enemy._counter_value(&"stun") == 2 and Match.players[1].actions_remaining == 20, "[2S] pays two self-Stun but no action")
 	unit.active = true
-	enemy.player = 1
+	enemy.ihx = 2
+	var far := plain(1, 3)
 	enemy.actual_life = 1
 	check(Match.rules_runner.submit(unit.effects[1], TargetRef.unit(unit.iun)) and choose(TargetRef.unit(unit.iun)), "Naturalist's Reset pays normal activity")
-	check(not choose(TargetRef.unit(unit.iun)) and choose(TargetRef.unit(enemy.iun)), "Reset excludes SELF but accepts exact adjacent friend")
+	check(TargetResolver.contains(Match.rules_runner.active.current.candidates, TargetRef.unit(unit.iun)), "Naturalist may Reset itself")
+	check(not choose(TargetRef.unit(far.iun)) and choose(TargetRef.unit(enemy.iun)), "Reset accepts an enemy at two but excludes a friend at three")
 	check(enemy.actual_life == 8 and Match.players[1].actions_remaining == 19, "Reset restores printed life and spends one action")
 
 ## Both ammunition cards load on own Deploy, lose ammunition on Return or Reset, and require a cumulative resource payment.
@@ -137,20 +147,27 @@ func test_ammunition() -> void:
 		Match.action_event.emit(EffectEvent.new(&"deploy", TargetRef.unit(unit.iun), TargetRef.hex(0)))
 		check(unit._counter_value(UnitInfo.PROJECTILE_COUNTER) == 2, "Own Deploy loads two projectiles")
 		check(Match.rules_runner.submit(unit.effects[0], TargetRef.unit(unit.iun), true), "Loaded ranged command previews its target")
+		if cannon: check(Match.rules_runner.active.current.choose_amount(2), "Choose X before previewing reach")
 		check(unit._counter_value(UnitInfo.PROJECTILE_COUNTER) == 2 and unit.active,
 			"Opening the target picker spends neither ammunition nor activity")
 		Match.rules_runner.active.cancel()
 		check(unit._counter_value(UnitInfo.PROJECTILE_COUNTER) == 2 and unit.active and Match.players[1].actions_remaining == 20,
 			"Cancelling the target leaves both costs and the action untouched")
 		check(Match.rules_runner.submit(unit.effects[0], TargetRef.unit(unit.iun), true), "The cancelled shot can be retried")
+		if cannon:
+			check(not Match.rules_runner.active.current.choose_amount(3) and Match.rules_runner.active.current.choose_amount(2), "X cannot exceed the ammunition balance")
+			check(not choose(TargetRef.hex(3)), "Paid reach excludes distance three")
 		check(choose(TargetRef.hex(2)) and not Match.rules_runner.busy(),
 			"The target click pays the fixed costs and declares the attack without another picker")
-		check(unit._counter_value(UnitInfo.PROJECTILE_COUNTER) == 1 and unit._counter_value(&"stun") == 1 and Match.players[1].actions_remaining == 19, "One shot spends exactly ammo, activity and action")
+		check(unit._counter_value(UnitInfo.PROJECTILE_COUNTER) == (0 if cannon else 1) and unit._counter_value(&"stun") == 1 and Match.players[1].actions_remaining == 19, "One shot spends exactly ammo, activity and action")
 		if cannon:
-			contact(&"wound", unit, enemy, &"cannon")
-			check(unit._counter_value(UnitInfo.PROJECTILE_COUNTER) == 1, "Enemy wound does not refund Musketeer ammo")
-			contact(&"wound", unit, friend, &"cannon")
-			check(unit._counter_value(UnitInfo.PROJECTILE_COUNTER) == 2, "Friendly wound refunds one Musketeer projectile")
+			contact(&"hit", unit, enemy, &"cannon", 0)
+			contact(&"wound", friend, enemy, &"cannon")
+			check(unit._counter_value(UnitInfo.PROJECTILE_COUNTER) == 0, "No refund for Hit alone or another source")
+			while not Match.pending_cannon_attacks.is_empty():
+				CombatResolver.resolve_cannon(Match.pending_cannon_attacks.pop_front())
+			check(friend.actual_life == 6 and enemy.actual_life == 6, "X also sets Cannon damage")
+			check(unit._counter_value(UnitInfo.PROJECTILE_COUNTER) == 2, "Two wounded units of opposite sides yield two refunds")
 		var unit_ref := TargetRef.unit(unit.iun)
 		Action.return_to_hand(unit_ref, unit_ref)
 		check(unit._counter_value(UnitInfo.PROJECTILE_COUNTER) == 0, "Return clears the old ammunition")
@@ -160,25 +177,26 @@ func test_ammunition() -> void:
 		Action.reset_unit(unit_ref, unit_ref)
 		check(unit._counter_value(UnitInfo.PROJECTILE_COUNTER) == 0, "Reset clears ammo and does not manufacture Deploy")
 
-## Bow-specific friendly wounds and friendly Reset recipients award only their own resource watchers.
+## Warrior observes friendly Hit once per victim. Wizard observes Reset of either side and pays Soul alone.
 func test_warrior_and_wizard() -> void:
 	fixture()
 	var warrior := add(SynergyCatalogue.grey_squirrel_warrior(1), 0)
 	var wizard := add(SynergyCatalogue.grey_squirrel_wizard(1), 1)
 	var enemy := plain(2, 3)
-	contact(&"wound", enemy, warrior)
+	contact(&"hit", enemy, warrior)
 	contact(&"wound", warrior, enemy, &"cannon")
-	check(warrior._counter_value(&"Soul") == 0, "Warrior ignores hostile actors and non-Bow wounds")
+	check(warrior._counter_value(&"Soul") == 0, "Warrior ignores hostile Hits and separate Wound events")
+	contact(&"hit", wizard, enemy, &"cannon", 0)
 	contact(&"wound", wizard, enemy)
-	check(warrior._counter_value(&"Soul") == 1 and wizard._counter_value(&"Soul") == 0, "Friendly Bow wound awards Soul only to Warrior")
+	check(warrior._counter_value(&"Soul") == 1 and wizard._counter_value(&"Soul") == 0, "Friendly zero-damage Cannon Hit awards Soul once")
 	Action.reset_unit(TargetRef.unit(warrior.iun), TargetRef.unit(enemy.iun))
-	check(wizard._counter_value(&"Soul") == 0, "Wizard ignores enemy Reset recipient")
+	check(wizard._counter_value(&"Soul") == 1, "Wizard observes enemy Reset recipient")
 	Action.reset_unit(TargetRef.unit(enemy.iun), TargetRef.unit(warrior.iun))
-	check(wizard._counter_value(&"Soul") == 1, "Wizard observes friendly recipient regardless of Reset actor")
+	check(wizard._counter_value(&"Soul") == 2, "Wizard observes friendly recipient regardless of Reset actor")
 	check(Match.rules_runner.submit(wizard.effects[0], TargetRef.unit(wizard.iun)) \
-		and choose(TargetRef.unit(wizard.iun)) and choose(TargetRef.property(TargetRef.unit(wizard.iun), &"Soul")), "Wizard preflights one Soul plus activity")
+		and choose(TargetRef.property(TargetRef.unit(wizard.iun), &"Soul")), "Wizard pays only one Soul")
 	check(not choose(TargetRef.unit(enemy.iun)) and choose(TargetRef.unit(warrior.iun)), "Return uses exact adjacency rather than global friend range")
-	check(warrior.t_state == Enum.t_state.UNDEPLOYED and wizard._counter_value(&"Soul") == 0, "Wizard spends Soul and Returns the exact friend")
+	check(warrior.t_state == Enum.t_state.UNDEPLOYED and wizard._counter_value(&"Soul") == 1 and wizard.active and Match.players[1].actions_remaining == 20, "Wizard spends Soul and Returns the exact friend")
 
 ## Guardian thresholds use physical totals and ownership globally; both exclude weak/enemy/off-board recipients and never write counters.
 func test_guardians() -> void:
@@ -235,7 +253,7 @@ func test_ranged_shields() -> void:
 		var distant := plain(1, 4)
 		check(Match.rules_runner.submit(source.effects[0], TargetRef.unit(source.iun)) and choose(TargetRef.unit(source.iun)), "Ranged Shield collects ordinary activity")
 		check(not choose(TargetRef.unit(enemy.iun)) and not choose(TargetRef.unit(distant.iun)) and choose(TargetRef.unit(friend.iun)), "Shield rejects enemy/distant targets and accepts a friend within one")
-		check(friend._counter_value(UnitInfo.TEMP_PHYSICAL_COUNTER) == (3 if index == 1 else 2) \
+		check(friend._counter_value(UnitInfo.TEMP_PHYSICAL_COUNTER) == [2, 3, 1][index] \
 			and source._counter_value(&"stun") == 1 and Match.players[1].actions_remaining == 19, "Ranged Shield applies the printed protection and one AS payment")
 
 ## Beaver protection follows an inert bomb live; Architect earns Soul only from its own successful Defuse and spends it on Bomb 3.
@@ -301,12 +319,12 @@ func test_banner() -> void:
 	var banner := add(SynergyCatalogue.jerboa_banner_bearer(1), 3)
 	enemy.ihx = fighter.ihx
 	CombatResolver._create_bash(enemy.iun, fighter.iun, fighter.ihx)
-	check(banner.continuous_effects[0].evaluate(banner.iun, fighter.iun) == Vector2i(1, 0), "Banner grants +1 for ordinary adjacent friendly Bash participation")
+	check(banner.continuous_effects[0].evaluate(banner.iun, fighter.iun) == Vector2i(2, 0), "Banner grants +2 for ordinary adjacent friendly Bash participation")
 	check(banner.continuous_effects[0].evaluate(banner.iun, enemy.iun) == Vector2i.ZERO, "Banner cannot support an opposing occupant")
 	Action.reset_unit(TargetRef.unit(pusher.iun), TargetRef.unit(enemy.iun))
-	check(banner.continuous_effects[0].evaluate(banner.iun, fighter.iun).x == 1, "Opponent Reset does not remove an unresolved friendly Bash bonus")
+	check(banner.continuous_effects[0].evaluate(banner.iun, fighter.iun).x == 2, "Opponent Reset does not remove an unresolved friendly Bash bonus")
 	Match.turn_number += 1
-	check(banner.continuous_effects[0].evaluate(banner.iun, fighter.iun) == Vector2i(1, 0), "Bash support does not depend on displacement turn history")
+	check(banner.continuous_effects[0].evaluate(banner.iun, fighter.iun) == Vector2i(2, 0), "Bash support does not depend on displacement turn history")
 	check(banner.continuous_effects[0].evaluate(banner.iun, pusher.iun) == Vector2i.ZERO, "Nonadjacent non-bashing friend receives no support")
 	fighter.ihx = 5
 	check(banner.continuous_effects[0].evaluate(banner.iun, fighter.iun) == Vector2i.ZERO, "Moving outside adjacency removes support")
@@ -314,10 +332,11 @@ func test_banner() -> void:
 	Match.bashes[0].resolved = true
 	check(banner.continuous_effects[0].evaluate(banner.iun, fighter.iun) == Vector2i.ZERO, "Resolved Bash removes support")
 
-## Soldier's mandatory Return excludes SELF; Knight receives three extra ETB Stun and a separate +4 Bash contribution.
+## Soldier starts at four life and its mandatory Return excludes SELF; Knight receives three extra ETB Stun and a separate +4 Bash contribution.
 func test_chinchilla_and_knight() -> void:
 	fixture()
 	var soldier := add(SynergyCatalogue.chinchilla_soldier(1), 0)
+	check(soldier.max_life == 4 and soldier.actual_life == 4, "Soldier starts at four current and maximum life")
 	var friend := plain(1, 4)
 	var enemy := plain(2, 1)
 	Match.action_event.emit(EffectEvent.new(&"deploy", TargetRef.unit(soldier.iun), TargetRef.hex(0)))
@@ -343,6 +362,22 @@ func test_tamia_archers() -> void:
 	contact(&"hit", crossbow, enemy, &"bow", 0)
 	check(crossbow.bow_range_bonus == 1 and crossbow.bow_damage_bonus == 0, "Own zero-damage Hit awards range-only permanent Bow counter")
 
+## Both printed Kindle actions retain K through a snapshot and award the caster once on surviving contact.
+func test_kindle_snapshot() -> void:
+	for caster in [CardCatalogue.rat_dark_mage(1), SynergyCatalogue.tamia_red_mage(1)]:
+		fixture()
+		add(caster, 0)
+		var victim := plain(2, 2)
+		check(Match.rules_runner.submit(caster.effects[0], TargetRef.unit(caster.iun), true) and choose(TargetRef.hex(2)), "Kindle declares")
+		var snapshots := preload("res://scripts/runtime/match_snapshot.gd")
+		var state := snapshots._capture_state()
+		snapshots._apply_state(state)
+		var attack: FireAttack = Match.pending_attacks.pop_front()
+		check(attack.kindle, "Snapshot keeps Kindle")
+		CombatResolver.resolve_fire(attack)
+		CombatResolver.resolve_fire(attack)
+		check(caster._counter_value(UnitInfo.EMBER_COUNTER) == 1 and victim._counter_value(UnitInfo.EMBER_COUNTER) == 0, "One Ember goes to the caster only")
+
 ## Ember is previewed, captured and consumed once at declaration; Reset and later grants cannot rewrite queued Fire values.
 func test_ember_capture() -> void:
 	fixture()
@@ -363,8 +398,8 @@ func test_fire_contact_payoffs() -> void:
 	var red := add(SynergyCatalogue.tamia_red_mage(1), 0)
 	var soldier := add(SynergyCatalogue.jerboa_soldier(1), 1)
 	var enemy := plain(2, 2)
-	check(CombatResolver.declare_fire(TargetRef.unit(red.iun), TargetRef.hex(2), 1, true, false, true), "Red Mage resolves nonlethal Fire")
-	check(red._counter_value(UnitInfo.EMBER_COUNTER) == 2 and soldier._counter_value(UnitInfo.TEMP_MAGICAL_COUNTER) == 1, "Nonlethal Fire gives Ember and friendly Soldier Mshield")
+	check(CombatResolver.declare_fire(TargetRef.unit(red.iun), TargetRef.hex(2), 1, true, false, true, true), "Red Mage resolves nonlethal Fire")
+	check(red._counter_value(UnitInfo.EMBER_COUNTER) == 1 and soldier._counter_value(UnitInfo.TEMP_MAGICAL_COUNTER) == 1, "Nonlethal Fire gives Ember and friendly Soldier Mshield")
 	check(enemy.actual_life == 8 and events.filter(func(e: EffectEvent) -> bool: return e.action == &"wound").is_empty(), "Nonlethal Fire is Hit without partial Wound")
 	var passive := Prop.new()
 	passive.name = &"obsidian"
@@ -372,13 +407,13 @@ func test_fire_contact_payoffs() -> void:
 	passive.increment = Enum.p_increment.FLAG
 	passive.target = Enum.p_target.UNIT
 	enemy.props.append(passive)
-	CombatResolver.declare_fire(TargetRef.unit(red.iun), TargetRef.hex(2), 1, true, false, true)
+	CombatResolver.declare_fire(TargetRef.unit(red.iun), TargetRef.hex(2), 1, true, false, true, true)
 	check(red._counter_value(UnitInfo.EMBER_COUNTER) == 0 and soldier._counter_value(UnitInfo.TEMP_MAGICAL_COUNTER) == 1, "Immune Fire consumes declared Ember but creates no contact payoff")
-	CombatResolver.declare_fire(TargetRef.unit(red.iun), TargetRef.hex(3), 1, true, false, true)
+	CombatResolver.declare_fire(TargetRef.unit(red.iun), TargetRef.hex(3), 1, true, false, true, true)
 	check(red._counter_value(UnitInfo.EMBER_COUNTER) == 0, "Empty-hex miss is not Hit without Wound")
 	enemy.props.erase(passive)
 	enemy.actual_life = 1
-	CombatResolver.declare_fire(TargetRef.unit(red.iun), TargetRef.hex(2), 1, true, true, true)
+	CombatResolver.declare_fire(TargetRef.unit(red.iun), TargetRef.hex(2), 1, true, true, true, true)
 	check(enemy.t_state == Enum.t_state.DEFEATED and red._counter_value(UnitInfo.EMBER_COUNTER) == 0, "Lethal Fire emits Wound and does not award failure Ember")
 	check(soldier._counter_value(UnitInfo.TEMP_MAGICAL_COUNTER) == 2, "Lethal friendly Fire still gives Soldier one contact reward")
 	fixture()
@@ -386,7 +421,7 @@ func test_fire_contact_payoffs() -> void:
 	var receiver := plain(1, 1)
 	var foe := plain(2, 2)
 	var remote := plain(1, 4)
-	CombatResolver.declare_fire(TargetRef.unit(pyro.iun), TargetRef.hex(2), 1, true, false, true)
+	CombatResolver.declare_fire(TargetRef.unit(pyro.iun), TargetRef.hex(3), 1, false, false, true)
 	check(not choose(TargetRef.unit(pyro.iun)) and not choose(TargetRef.unit(foe.iun)) and not choose(TargetRef.unit(remote.iun)), "Pyromancer requires one exact adjacent friend")
 	check(choose(TargetRef.unit(receiver.iun)) and receiver._counter_value(UnitInfo.EMBER_COUNTER) == 1, "Pyromancer gives one Ember to the chosen adjacent friend")
 	contact(&"hit", foe, receiver, &"fire", 0)
@@ -408,11 +443,13 @@ func test_cannon_contact_payoffs() -> void:
 	var friend := plain(1, 1)
 	var enemy := plain(2, 2)
 	CombatResolver.declare_cannon(TargetRef.unit(cannoneer.iun), TargetRef.hex(2), 1, 3, true, false, true)
-	check(friend.actual_life == 7 and friend._counter_value(UnitInfo.EMBER_COUNTER) == 1, "Friendly Cannon Wound awards Ember to that exact victim")
+	check(not choose(TargetRef.unit(enemy.iun)) and choose(TargetRef.unit(friend.iun)) and choose(TargetRef.unit(friend.iun)), "Each hit chooses a friend")
+	check(friend.actual_life == 7 and friend._counter_value(UnitInfo.EMBER_COUNTER) == 2, "Both hits can reward one friend")
 	check(enemy._counter_value(UnitInfo.EMBER_COUNTER) == 0 and cannoneer._counter_value(UnitInfo.EMBER_COUNTER) == 0, "Cannoneer does not award Ember to enemy victims or itself instead of the victim")
 	friend._change_action_counter(UnitInfo.MAGICAL_COUNTER, 10)
 	CombatResolver.declare_cannon(TargetRef.unit(cannoneer.iun), TargetRef.hex(2), 1, 3, true, false, true)
-	check(friend._counter_value(UnitInfo.EMBER_COUNTER) == 1, "Zero-damage Cannon contact is not Wound")
+	check(choose(TargetRef.unit(cannoneer.iun)) and choose(TargetRef.unit(cannoneer.iun)), "Zero-damage hits qualify")
+	check(cannoneer._counter_value(UnitInfo.EMBER_COUNTER) == 2, "Cannoneer can choose itself")
 	var hits := events.filter(func(e: EffectEvent) -> bool: return e.action == &"hit" and e.data.get("kind") == &"cannon")
 	check(hits.size() == 4, "Two line attacks publish one Hit per contacted occupant, including zero damage")
 	var blast := CannonAttack.new()
@@ -467,18 +504,19 @@ func test_courier() -> void:
 	check(not SynergyActions.transfer_counter(TargetRef.unit(courier.iun), TargetRef.unit(far.iun), donor.iun, &"Soul", 1), "Out-of-range destination cannot commit stale transfer")
 	check(not SynergyActions.transfer_counter(TargetRef.unit(courier.iun), TargetRef.unit(recipient.iun), donor.iun, &"Soul", 3), "Transfer rejects oversized amounts even without the picker")
 
-## Both sacrifice commands reject enemies and unpaid resources; Paladin sees Sacrifice rather than ordinary Die and can revive the victim.
+## Warrior can fire to range three after sacrifice. Both commands reject enemies and unpaid resources; Paladin sees Sacrifice rather than ordinary Die and can revive the victim.
 func test_sacrifice() -> void:
 	fixture()
 	var halberdier := add(SynergyCatalogue.marmot_halberdier(1), 0)
 	var paladin := add(SynergyCatalogue.marmot_paladin(1), 2)
 	var victim := plain(1, 1)
+	victim.actual_life = 3
 	var enemy := plain(2, 3)
 	check(Match.rules_runner.submit(halberdier.effects[1], TargetRef.unit(halberdier.iun)) and choose(TargetRef.unit(halberdier.iun)), "Halberdier collects activity before sacrifice payment")
 	check(not choose(TargetRef.unit(enemy.iun)) and choose(TargetRef.unit(victim.iun)), "Sacrifice selection rejects enemies and accepts a friend within two")
 	check(victim.t_state == Enum.t_state.DEFEATED and halberdier._counter_value(UnitInfo.PHYSICAL_COUNTER) == 0, "Paid sacrifice releases Paladin choice before the stat consequence")
 	check(choose(TargetRef.unit(victim.iun)), "Paladin may revive the just-sacrificed friendly non-hero")
-	check(victim.t_state == Enum.t_state.UNDEPLOYED and halberdier.counter_modifiers() == Vector2i(1, 1), "Revive followup completes before paid +1/+1 consequences")
+	check(victim.t_state == Enum.t_state.UNDEPLOYED and halberdier.counter_modifiers() == Vector2i(3, 3), "Revive does not replace the sacrificed current life with its maximum")
 	check(events.filter(func(e: EffectEvent) -> bool: return e.action == &"die").size() == 1 \
 		and events.filter(func(e: EffectEvent) -> bool: return e.action == &"sacrifice").size() == 1, "One paid sacrifice emits one Die and one distinct Sacrifice")
 	Match.defeat(TargetRef.unit(enemy.iun))
@@ -486,9 +524,9 @@ func test_sacrifice() -> void:
 	fixture()
 	var warrior := add(SynergyCatalogue.tamia_warrior(1), 0)
 	var offering := plain(1, 1)
-	var foe := plain(2, 2)
+	var foe := plain(2, 3)
 	check(Match.rules_runner.submit(warrior.effects[1], TargetRef.unit(warrior.iun)) and choose(TargetRef.unit(warrior.iun)) \
-		and choose(TargetRef.unit(offering.iun)) and choose(TargetRef.hex(2)), "Tamia Warrior pays adjacent sacrifice then selects Instant Bow")
+		and choose(TargetRef.unit(offering.iun)) and not choose(TargetRef.hex(4)) and choose(TargetRef.hex(3)), "Tamia Warrior pays adjacent sacrifice then selects Instant Bow")
 	check(offering.t_state == Enum.t_state.DEFEATED and foe.actual_life == 6 and Match.pending_bow_attacks.is_empty(), "Warrior's Bow resolves instantly with physical modifiers and does not queue another attack")
 	check(not Match.rules_runner.command_available(warrior.effects[1], TargetRef.unit(warrior.iun)), "Inactive Warrior cannot pay another [AS] sacrifice")
 
@@ -614,6 +652,9 @@ func test_registration_and_text() -> void:
 	for unit in additions:
 		check(BoardCharacter.supports(unit) and FileAccess.file_exists(BoardCharacter.portrait_path(unit)), unit.name + " uses imported PixelLab art")
 		for line in EffectText.unit_lines(unit): check(not line.contains("Unrecognized"), unit.name + " has a supported rule description")
+	var gunner := SynergyCatalogue.grey_squirrel_musketeer(1)
+	var shot := EffectText.describe_effect(gunner.effects[0], gunner)
+	check(shot.contains("[lb]AS[rb] -X projectile: X") and shot.ends_with("X"), "Cannon prints one variable for payment, damage and reach")
 	var naturalist := SynergyCatalogue.grey_squirrel_naturalist(1)
 	var archer := SynergyCatalogue.tamia_archer(1)
 	check(EffectText.describe_effect(naturalist.effects[0], naturalist).contains("[lb]2S[rb]") \

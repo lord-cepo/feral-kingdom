@@ -40,12 +40,13 @@ static func deploy_returned_hex(subject: TargetRef, target: TargetRef, hex_id: i
 	var unit := Match.get_unit(target.id)
 	var occupants := Match.occupants(hex_id)
 	unit.t_state = Enum.t_state.DEPLOYED
+	var previous_owner := ControlResolver.region_owner(Match.get_hex(hex_id))
 	unit.ihx = hex_id
 	unit.active = false
 	unit._change_action_counter(UnitInfo.STUN_COUNTER, 1)
 	Match.players[unit.player].has_deployed = true
 	if unit.type == Enum.type.HERO: Match.players[unit.player].selected_hero_id = target.id
-	Match.refresh_control()
+	Match.refresh_after_entry(target, -1, previous_owner)
 	Match.action_event.emit(EffectEvent.new(&"deploy", target, TargetRef.hex(hex_id), {"effect_deployment": true}))
 	if not occupants.is_empty(): CombatResolver._create_bash(target.id, occupants[0].id, hex_id)
 	Match.state_changed.emit()
@@ -56,7 +57,7 @@ static func deploy_returned_hex(subject: TargetRef, target: TargetRef, hex_id: i
 class AdjacentFriends extends StateModifier:
 	## Catalogue supplies a hover description; the modifier never awards stored counters.
 	func _init() -> void:
-		super(null, 0, 0, "+X/+X, X adjacent friends")
+		super(null, 0, 0, "+X/+X, X is the number of adjacent friends")
 	## UnitInfo evaluates on each read, excluding SELF and including each distinct adjacent friendly occupant once.
 	func evaluate(ctx: RuleContext) -> Vector2i:
 		var count := SynergyRules.friends_within(1, true).resolve(ctx).size()
@@ -83,7 +84,7 @@ class EnemyStarting extends Condition:
 
 ## Jester captures a newly enemy-owned region only when that region currently contains SELF.
 class OwnRegion extends Condition:
-	## Event matching already restricts the gaining PLAYER; this guard excludes unrelated regions and off-board sources.
+	## Event matching already restricts the entering enemy; this guard excludes unrelated regions and off-board sources.
 	func test(ctx: RuleContext) -> bool:
 		return ctx != null and ctx.source != null and ctx.source.has_hex() and ctx.triggering_event != null \
 			and ctx.triggering_event.target != null and ctx.triggering_event.target.kind == TargetRef.Kind.HEX \
@@ -122,12 +123,13 @@ static func enemies() -> QuerySelector:
 static func counter_cost(hosts: Selector) -> Effect.CostPhrase:
 	return Effect.CostPhrase.new(Selectors.Self.new(), Verbs.decrement(1), Selectors.CountersOf.new(hosts))
 
-## Rogue reads the selected paid PROPERTY key and awards exactly that kind to SELF, creating it when absent.
+## A one-choice bundle exposes the stolen key as cost_0 in both preview and execution. Only the player action is spent.
 static func rogue_steal() -> Effect:
 	var award := Effect.Verb.new(&"add_counter", SynergyActions.add_counter, SynergyActions.can_add_counter,
-		TargetRef.Kind.UNIT, TargetRef.Kind.UNIT, [RuleBinding.new(&"cost_1", RuleBinding.Field.PROPERTY_KEY), 1])
-	return SynergyRules.command(SynergyRules.phrase(award, Selectors.Self.new(), true), 1, true,
-		counter_cost(Selectors.UnitsOn.new(DistanceSelector.new(1)).where(enemies())))
+		TargetRef.Kind.UNIT, TargetRef.Kind.UNIT, [RuleBinding.new(&"cost_0", RuleBinding.Field.PROPERTY_KEY), 1])
+	var payment := counter_cost(Selectors.UnitsOn.new(DistanceSelector.new(1)).where(enemies()))
+	return Collection.with_action_policy(SynergyRules.phrase(award, Selectors.Self.new(), true),
+		true, false, Effect.CostBundle.new([payment]))
 
 ## Rogue's direct defeat is restricted to a currently deployed enemy; it does not invent Bow/Fire contact.
 static func can_defeat_enemy(subject: TargetRef, target: TargetRef) -> bool:

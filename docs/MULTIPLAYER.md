@@ -10,7 +10,9 @@ implementation of gameplay rules.
 ## Playing
 
 1. Both players use the same exported build. Build and save an army containing
-   distinct cards and exactly one hero in **Build**.
+   distinct cards and exactly one hero in **Build**. Place the hero and two
+   other units on different legal hexes before saving. Player two's board is
+   rotated at setup. If positions overlap, leave and edit the formations.
 2. The host chooses **Host**, enters a name, chooses **8 / 12 / 16 units** and
    **8 / 10 / 12 deployments**, then chooses **Create game**.
 3. The other player chooses **Find** and joins the listed game. Find refreshes
@@ -21,8 +23,9 @@ implementation of gameplay rules.
    acknowledges a trigger using Space/the blink once; one client cannot supply
    both identities. Save is disabled online; Leave closes room membership.
 
-Initial deployments are the chosen pool, not an automatically placed army. The
-hero still deploys first under the normal rules. The current game uses its
+Each seat starts with three active cards including its hero and the entire
+chosen deployment pool. The more distant nearest card wins initiative.
+Equal minima use the random room ID for a shared draw. The current game uses its
 existing one action per turn. Host and guest seats remain Player 1 and Player 2.
 
 Use **Reconnect** after a connection loss. The relay reserves the seat for two

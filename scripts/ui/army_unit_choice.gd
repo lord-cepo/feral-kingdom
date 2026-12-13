@@ -3,6 +3,40 @@ extends CheckBox
 
 var info_text := ""
 var unit: UnitInfo
+var portrait: Texture2D
+
+## ArmyMenu builds catalogue and selected rows with the same fixed portrait slot.
+## Only the name shrinks. Mouse input passes through to the checkbox or drag button.
+func populate_row(button: Button, placed := false) -> void:
+	button.custom_minimum_size.y = 76
+	button.accessibility_name = unit.name
+	var content := HBoxContainer.new()
+	button.add_child(content)
+	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	content.offset_left = 32 if button is CheckBox else 8
+	content.offset_right = -8
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_theme_constant_override("separation", 10)
+	var image := TextureRect.new()
+	image.texture = portrait
+	image.custom_minimum_size = Vector2(64, 64)
+	image.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	image.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(image)
+	var title := Label.new()
+	title.text = ("◆ " if placed else "") + unit.name
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.clip_text = true
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(title)
+	var stats := Label.new()
+	stats.text = "%s  ·  Life %d" % [String(Enum.type.keys()[unit.type]).capitalize(), unit.max_life]
+	stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(stats)
 
 ## ArmyMenu calls on mouse/focus entry, without Godot's tooltip delay; the returned card never resolves rules.
 ## The left stripe uses red for the builder's player, blue for enemy-side deployment and grey for Front.

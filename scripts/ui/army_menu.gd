@@ -1,9 +1,81 @@
 extends Control
 
+const Opening = preload("res://scripts/runtime/opening.gd")
+
+## Selected cards keep ordinary Button clicks until Godot starts a native drag.
+class DeckRow extends Button:
+	signal moved(source: String, target: String, after: bool)
+	var key := ""
+	var pinned := false
+	var dragging := false
+	var edge := 0
+
+	## Godot requests a matching copy of the row layout after the pointer crosses its drag threshold.
+	## The row itself identifies this deck, so unrelated text drops cannot reorder it.
+	func _get_drag_data(_point: Vector2) -> Variant:
+		if pinned: return null
+		var preview := Button.new()
+		preview.size = size
+		preview.add_child(get_child(0).duplicate())
+		preview.modulate.a = 0.9
+		set_drag_preview(preview)
+		dragging = true
+		self_modulate.a = 0.45
+		set_process(true)
+		return self
+
+	## During a drag, scroll near the visible list edges to reach off-screen cards.
+	func _process(delta: float) -> void:
+		if not dragging:
+			set_process(false)
+			return
+		var scroll := get_parent().get_parent() as ScrollContainer
+		var point := scroll.get_local_mouse_position()
+		if not Rect2(Vector2.ZERO, scroll.size).has_point(point): return
+		var step := maxi(1, roundi(450.0 * delta))
+		if point.y < 32: scroll.scroll_vertical -= step
+		elif point.y > scroll.size.y - 32: scroll.scroll_vertical += step
+
+	## Hovering a row previews the insertion edge. The hero only accepts drops below it.
+	func _can_drop_data(point: Vector2, data: Variant) -> bool:
+		if not data is DeckRow or data == self or data.pinned or data.get_parent() != get_parent(): return false
+		edge = 1 if pinned or point.y >= size.y * 0.5 else -1
+		queue_redraw()
+		return true
+
+	## A valid release asks the editor to move the stable card key exactly once.
+	func _drop_data(point: Vector2, data: Variant) -> void:
+		if _can_drop_data(point, data): moved.emit(data.key, key, edge == 1)
+
+	## Show a gold line at the insertion edge while the pointer is over this row.
+	func _draw() -> void:
+		if edge == 0: return
+		var y := 2.0 if edge < 0 else size.y - 2.0
+		draw_line(Vector2(0, y), Vector2(size.x, y), Color("ffe198"), 3.0)
+
+	## Leaving the row clears the cue. Release or cancellation restores the source.
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_MOUSE_EXIT or what == NOTIFICATION_DRAG_END:
+			edge = 0
+			queue_redraw()
+		if what == NOTIFICATION_DRAG_END and dragging:
+			dragging = false
+			set_process(false)
+			create_tween().tween_property(self, "self_modulate:a", 1.0, 0.12)
+
 var catalogue: Array[UnitInfo] = []
 var selected: Array[String] = []
 var checks: Dictionary = {}
 var decks: Dictionary = {}
+var opening := {}
+var placing := ""
+var formation: VBoxContainer
+var map_delay: Timer
+var pending_card := ""
+const MapView = preload("res://scripts/ui/opening_map.gd")
+var map_view: MapView
+var map_title: Label
+var offline_pickers: Array[OptionButton] = []
 var army_size := 12
 var army_rows: VBoxContainer
 var army_heading: Label
@@ -84,11 +156,13 @@ func _navigate(destination: String) -> void:
 	if menu_tween != null: menu_tween.kill()
 	menu_tween = create_tween()
 	menu_tween.tween_property(landing_space, "custom_minimum_size:y", 0.0, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_close_map()
 	info_panel.hide()
 	inspected_key = ""
 	var show_builder := destination == "Build"
 	if show_builder and builder == null:
 		catalogue = CardCatalogue.all_units(1)
+		catalogue.sort_custom(_hero_first)
 		_build_editor()
 		info_panel.show()
 	if builder != null: builder.visible = show_builder
@@ -100,14 +174,21 @@ func _navigate(destination: String) -> void:
 			body.add_child(network_lobby)
 			network_lobby.setup(decks)
 		network_lobby.show_mode(destination == "Host", decks)
-	message.text = "Choose distinct units, then name and save your army." if show_builder else "Choose your army and create or join a room."
+	message.text = "Click to place, drag to reorder, double-click to remove. Include your hero in the opening three." if show_builder else "Choose your army and create or join a room."
 	if show_builder:
 		builder.modulate.a = 0.0
 		create_tween().tween_property(builder, "modulate:a", 1.0, 0.2)
 
-## First Build entry wires the saved picker and Load button to the same restore path and gives the selection its own centre column.
+## First Build entry creates one cancellable click timer shared by both card lists.
+## It also wires both restore controls and creates fixed portrait slots in the catalogue.
 func _build_editor() -> void:
 	builder = VBoxContainer.new()
+	map_delay = Timer.new()
+	map_delay.one_shot = true
+	map_delay.wait_time = 0.5
+	map_delay.ignore_time_scale = true
+	map_delay.timeout.connect(_open_pending_card)
+	builder.add_child(map_delay)
 	builder.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(builder)
 	var toolbar := HBoxContainer.new()
@@ -136,6 +217,16 @@ func _build_editor() -> void:
 	load_button.text = "Load deck"
 	load_button.pressed.connect(_load_deck.bind(sizes))
 	toolbar.add_child(load_button)
+	var seats := HBoxContainer.new()
+	builder.add_child(seats)
+	for caption in ["Offline P1", "P2 / AI"]:
+		var label := Label.new()
+		label.text = caption
+		seats.add_child(label)
+		var picker := OptionButton.new()
+		picker.custom_minimum_size.x = 200
+		seats.add_child(picker)
+		offline_pickers.append(picker)
 	var search := LineEdit.new()
 	search.placeholder_text = "Search names or keywords (fire, walk, bow, reset…)"
 	search.clear_button_enabled = true
@@ -144,6 +235,7 @@ func _build_editor() -> void:
 	search_count = Label.new()
 	builder.add_child(search_count)
 	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var columns := HBoxContainer.new()
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -158,6 +250,7 @@ func _build_editor() -> void:
 	army_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	army_column.add_child(army_heading)
 	var army_scroll := ScrollContainer.new()
+	army_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	army_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	army_column.add_child(army_scroll)
 	army_rows = VBoxContainer.new()
@@ -167,6 +260,22 @@ func _build_editor() -> void:
 	columns.add_child(info_panel)
 	info_panel.custom_minimum_size.x = 340
 	info_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	formation = VBoxContainer.new()
+	map_view = MapView.new()
+	map_title = Label.new()
+	columns.add_child(formation)
+	formation.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	formation.custom_minimum_size.x = 340
+	formation.hide()
+	map_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	formation.add_child(map_title)
+	map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	map_view.picked.connect(_place)
+	formation.add_child(map_view)
+	var close := Button.new()
+	close.text = "Back to card details"
+	close.pressed.connect(_close_map)
+	formation.add_child(close)
 	var rows := VBoxContainer.new()
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(rows)
@@ -182,18 +291,15 @@ func _build_editor() -> void:
 			if region == Enum.region.STARTING: color = "#60a5fa" if unit.deployment_enemy_side else "#ef7770"
 			if region == Enum.region.INTERMEDIATE: color = "#93c5fd" if unit.deployment_enemy_side else "#fca5a5"
 			regions.append("[color=%s]%s[/color]" % [color, String(Enum.region.keys()[region]).capitalize()])
-		if unit.deployment_enemy_side: regions.append("[color=#60a5fa]Enemy side[/color]")
 		check.info_text = "[b]%s[/b]\n%s · Life %d\nDeploy: %s\n\n%s" % [unit.name, String(Enum.type.keys()[unit.type]).capitalize(), unit.max_life, ", ".join(regions), "\n".join(lines)]
 		check.mouse_entered.connect(_inspect_unit.bind(key))
 		check.focus_entered.connect(_inspect_unit.bind(key))
 		var portrait := BoardCharacter.portrait_path(unit)
-		if not portrait.is_empty(): check.icon = load(portrait)
-		check.expand_icon = true
-		check.add_theme_constant_override("icon_max_width", 64)
-		check.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		if not portrait.is_empty(): check.portrait = load(portrait)
+		check.populate_row(check)
 		search_texts[key] = _searchable_rules(unit, lines)
-		check.text = "%s   ·   %s   ·   Life %d" % [unit.name, String(Enum.type.keys()[unit.type]).capitalize(), unit.max_life]
-		check.custom_minimum_size.y = 76
+		check.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+		check.gui_input.connect(_row_input.bind(key))
 		check.toggled.connect(_toggle_unit.bind(key))
 		rows.add_child(check)
 		checks[key] = check
@@ -222,6 +328,7 @@ func _layout_info_panel() -> void:
 
 ## Row mouse_entered/focus_entered immediately replaces the pinned card, with no tooltip timer or appearance fade.
 func _inspect_unit(key: String) -> void:
+	if not placing.is_empty(): return
 	if key == inspected_key and info_panel.visible: return
 	inspected_key = key
 	for child in info_scroll.get_children():
@@ -238,6 +345,10 @@ func _inspect_unit(key: String) -> void:
 ## BBCode is stripped after icons are named so formatting cannot hide searchable actions.
 func _searchable_rules(unit: UnitInfo, lines: PackedStringArray) -> String:
 	var text := unit.name + " " + String(Enum.type.keys()[unit.type]) + " " + " ".join(lines)
+	for effect in unit.effects:
+		if effect != null and EffectText.hidden_walk(effect, unit):
+			text += " Walk 1"
+			break
 	for action in RuleGuide.ENTRIES:
 		var path := GameIcons.action_path(StringName(action))
 		if not path.is_empty(): text = text.replace(path, " " + str(action) + " ")
@@ -251,6 +362,7 @@ func _searchable_rules(unit: UnitInfo, lines: PackedStringArray) -> String:
 ## Search text_changed requires each space-separated term to match, ignoring case and preserving all selected identities.
 ## Clearing search restores every row; searching dismisses any stale inspected card and explains an empty list.
 func _filter_units(query: String) -> void:
+	_close_map()
 	if info_panel != null:
 		info_panel.hide()
 		inspected_key = ""
@@ -272,38 +384,161 @@ func _resize_army(index: int, sizes: OptionButton) -> void:
 	army_size = sizes.get_item_id(index)
 	_refresh_selection()
 
-## Catalogue toggles update editor-only stable IDs; selections never mutate live units.
+## Catalogue sorting groups heroes first and keeps names predictable within each group.
+func _hero_first(a: UnitInfo, b: UnitInfo) -> bool:
+	if (a.type == Enum.type.HERO) != (b.type == Enum.type.HERO): return a.type == Enum.type.HERO
+	return a.name < b.name
+
+## Checked catalogue cards defer placement so a double-click can remove them first.
 func _toggle_unit(enabled: bool, key: String) -> void:
-	if enabled:
-		if selected.size() >= army_size:
+	if not enabled:
+		checks[key].set_pressed_no_signal(true)
+		_queue_map(key)
+		return
+	if selected.size() >= army_size:
+		checks[key].set_pressed_no_signal(false)
+		message.text = "Army full. Double-click a card to remove it."
+		return
+	if checks[key].unit.type == Enum.type.HERO:
+		if _hero_count() > 0:
 			checks[key].set_pressed_no_signal(false)
-			message.text = "Army is full. Remove a unit before adding another."
+			message.text = "Remove the current hero first."
 			return
-		selected.append(key)
+		selected.push_front(key)
 	else:
-		selected.erase(key)
+		selected.append(key)
 	_refresh_selection()
 
-## Toggle, load and size callers rebuild the centre rows and update their count. Clicking a row removes that unit.
+## Both lists use native double-click detection. Closing cancels the first click before it can show the map.
+func _row_input(event: InputEvent, key: String) -> void:
+	if event is InputEventMouseButton and event.pressed and event.double_click and event.button_index == MOUSE_BUTTON_LEFT and key in selected:
+		selected.erase(key)
+		opening.erase(key)
+		checks[key].set_pressed_no_signal(false)
+		_close_map()
+		_refresh_selection()
+		get_viewport().set_input_as_handled()
+
+## Save and catalogue validation also count heroes in older imported decks.
+func _hero_count() -> int:
+	var count := 0
+	for key in selected:
+		if checks[key].unit.type == Enum.type.HERO: count += 1
+	return count
+
+## Preview and map captions reserve the final slot until a hero is placed.
+func _reserved_for_hero(key: String) -> bool:
+	if opening.size() != 2 or opening.has(key) or checks[key].unit.type == Enum.type.HERO: return false
+	for placed in opening:
+		if checks[placed].unit.type == Enum.type.HERO: return false
+	return true
+
+## Placement preview and click commit share empty-board eligibility and reserve a hero slot.
+func _options(key: String) -> Array[int]:
+	var options: Array[int] = []
+	var card: UnitInfo = checks[key].unit
+	if _reserved_for_hero(key) or (not opening.has(key) and opening.size() >= 3): return options
+	for tile in map_view.tiles:
+		if tile.hex_id in opening.values() and opening.get(key, -1) != tile.hex_id: continue
+		if Opening.permits(card, tile, int(tile.side)): options.append(tile.hex_id)
+	return options
+
+## Selected rows and checked catalogue entries restart the delay for the latest card only.
+func _queue_map(key: String) -> void:
+	if key not in selected: return
+	pending_card = key
+	map_delay.start()
+
+## Only an uninterrupted single click reaches this timeout while Build is visible.
+func _open_pending_card() -> void:
+	if builder.is_visible_in_tree() and not get_viewport().gui_is_dragging():
+		_show_map(pending_card)
+
+## A confirmed single click pins the board and uses the original catalogue portraits for placed cards.
+func _show_map(key: String) -> void:
+	if key not in selected: return
+	placing = key
+	info_panel.hide()
+	formation.show()
+	var portraits := {}
+	for k in opening: portraits[opening[k]] = checks[k].portrait
+	var options := _options(key)
+	map_title.text = checks[key].unit.name + "  ·  " + str(opening.size()) + " / 3\n"
+	if not opening.has(key) and opening.size() == 3:
+		map_title.text += "Select a placed card and click its hex to free a slot."
+	elif options.is_empty():
+		map_title.text += "No legal starting hex for this card."
+		if _reserved_for_hero(key):
+			map_title.text += " The last slot is reserved for your hero."
+	else:
+		map_title.text += "Choose a gold hex. Click this card’s current hex to unplace it."
+	map_view.preview(options, portraits)
+	formation.modulate.a = 0.6
+	create_tween().tween_property(formation, "modulate:a", 1.0, 0.15)
+
+## Map clicks move the chosen card or clear its current tile without removing it from the deck.
+func _place(id: int) -> void:
+	if placing.is_empty() or id not in _options(placing): return
+	if opening.get(placing, -1) == id: opening.erase(placing)
+	else: opening[placing] = id
+	_close_map()
+	_refresh_selection()
+
+## Removal, navigation, search and map completion cancel pending clicks and release the preview.
+func _close_map() -> void:
+	if formation == null: return
+	map_delay.stop()
+	formation.hide()
+	var key := placing
+	placing = ""
+	inspected_key = ""
+	if key in selected: _inspect_unit(key)
+
+## Save and row updates require three legal, distinct placements and exactly one hero.
+func _complete() -> bool:
+	if selected.size() != army_size or _hero_count() != 1 or opening.size() != 3: return false
+	var cards: Array[UnitInfo] = []
+	for key in opening:
+		if key not in selected: return false
+		var card: UnitInfo = checks[key].unit
+		card.opening_hex = opening[key]
+		cards.append(card)
+	return Opening.valid(cards, map_view.tiles, 1)
+
+## DeckRow.moved updates saved order and the matching child without rebuilding the list.
+## Positions and the pinned map stay bound to card keys, independent of order.
+func _move_card(source: String, target: String, after: bool) -> void:
+	if source == target or source not in selected or target not in selected: return
+	if checks[source].unit.type == Enum.type.HERO: return
+	var index := selected.find(source)
+	var row := army_rows.get_child(index)
+	selected.remove_at(index)
+	var destination := selected.find(target)
+	if after or checks[target].unit.type == Enum.type.HERO: destination += 1
+	selected.insert(destination, source)
+	army_rows.move_child(row, destination)
+
+## Rebuilding the list cancels stale clicks and wires the new rows to delayed placement and native drag.
 func _refresh_selection() -> void:
+	map_delay.stop()
 	if army_rows != null:
 		for child in army_rows.get_children():
 			army_rows.remove_child(child)
 			child.queue_free()
 		for key in selected:
-			var row := Button.new()
-			row.text = checks[key].text
-			row.icon = checks[key].icon
-			row.expand_icon = true
-			row.add_theme_constant_override("icon_max_width", 64)
-			row.custom_minimum_size.y = 76
+			var row := DeckRow.new()
+			row.key = key
+			row.pinned = checks[key].unit.type == Enum.type.HERO
+			row.moved.connect(_move_card)
+			checks[key].populate_row(row, opening.has(key))
 			row.mouse_entered.connect(_inspect_unit.bind(key))
 			row.focus_entered.connect(_inspect_unit.bind(key))
-			row.pressed.connect(checks[key].set_pressed.bind(false))
+			row.pressed.connect(_queue_map.bind(key))
+			row.gui_input.connect(_row_input.bind(key))
 			army_rows.add_child(row)
 	count_label.text = "%d / %d selected" % [selected.size(), army_size]
-	army_heading.text = "Selected army · " + count_label.text
-	save_button.disabled = selected.size() != army_size
+	army_heading.text = "Army  ·  %s  ·  Opening %d / 3" % [count_label.text, opening.size()]
+	save_button.disabled = not _complete()
 
 ## Save button persists a named, complete army; existing names intentionally update that deck.
 func _save_deck() -> void:
@@ -311,9 +546,9 @@ func _save_deck() -> void:
 	if title.is_empty():
 		message.text = "Enter an army name first."
 		return
-	if selected.size() != army_size: return
+	if not _complete(): return
 	var previous := decks.duplicate(true)
-	decks[title] = {"size": army_size, "units": selected.duplicate()}
+	decks[title] = {"size": army_size, "units": selected.duplicate(), "opening": opening.duplicate()}
 	var file := FileAccess.open("user://armies.json", FileAccess.WRITE)
 	if file == null:
 		decks = previous
@@ -324,12 +559,18 @@ func _save_deck() -> void:
 	_refresh_saved()
 	message.text = "Saved army: " + title
 
-## Build and Save rebuild the picker alphabetically, retaining an explicit choice without implying a deck was loaded.
+## Build and Save refresh the editor and both offline pickers while retaining the selected names.
 func _refresh_saved() -> void:
 	var previous := saved.get_item_text(saved.selected) if saved.selected >= 0 else ""
 	saved.clear()
 	var names := decks.keys()
 	names.sort()
+	for picker in offline_pickers:
+		var old := picker.get_item_text(picker.selected) if picker.selected > 0 else ""
+		picker.clear()
+		picker.add_item("Full catalogue")
+		for title in names: picker.add_item(str(title))
+		picker.select(names.find(old) + 1)
 	for title in names: saved.add_item(str(title))
 	saved.select(names.find(previous))
 
@@ -337,7 +578,7 @@ func _refresh_saved() -> void:
 func _on_saved_deck_selected(_index: int, sizes: OptionButton) -> void:
 	_load_deck(sizes)
 
-## The picker and Load button restore a saved size and known identities without writing the saved record.
+## The picker and Load button restore known identities and legal positions, leaving old records intact.
 func _load_deck(sizes: OptionButton) -> void:
 	if saved.selected < 0: return
 	var title := saved.get_item_text(saved.selected)
@@ -351,11 +592,23 @@ func _load_deck(sizes: OptionButton) -> void:
 		return
 	army_size = int(float(saved_size))
 	sizes.select(sizes.get_item_index(army_size))
+	_close_map()
+	opening.clear()
 	selected.clear()
 	for stored_key in record["units"]:
 		if not stored_key is String: continue
 		var key: String = stored_key.trim_suffix("-p1").trim_suffix("-p2")
 		if checks.has(key) and not selected.has(key): selected.append(key)
+	for key in selected.duplicate():
+		if checks[key].unit.type == Enum.type.HERO:
+			selected.erase(key)
+			selected.push_front(key)
+	var positions: Variant = record.get("opening", {})
+	if positions is Dictionary:
+		for key in selected:
+			var id: Variant = positions.get(key)
+			if typeof(id) in [TYPE_INT, TYPE_FLOAT] and id == int(id) and int(id) in _options(key):
+				opening[key] = int(id)
 	for key in checks: checks[key].set_pressed_no_signal(selected.has(key))
 	deck_name.text = title
 	_refresh_selection()
@@ -402,6 +655,17 @@ func _play() -> void:
 func _start_local_game(against_ai: bool = false) -> void:
 	if not NetworkSession.room.is_empty():
 		message.text = "Leave your online lobby before starting a local game."
+		return
+	NetworkSession.offline_keys = [[], []]
+	for i in offline_pickers.size():
+		var picker := offline_pickers[i]
+		if picker.selected > 0:
+			NetworkSession.offline_keys[i] = Opening.encode(decks[picker.get_item_text(picker.selected)])
+			if NetworkSession.offline_keys[i].is_empty():
+				message.text = "Load the deck and save a legal opening trio first."
+				return
+	if NetworkSession.offline_army().is_empty():
+		message.text = "Check both saved openings for missing cards, illegal positions or overlapping hexes."
 		return
 	NetworkSession.online = false
 	get_tree().change_scene_to_file("res://scenes/ai_game.tscn" if against_ai else "res://scenes/game.tscn")

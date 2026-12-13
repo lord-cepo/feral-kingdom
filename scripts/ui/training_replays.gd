@@ -85,7 +85,7 @@ func _load_file(path: String) -> void:
 		games.append(game)
 		picker.add_item("Game %d · %s" % [int(game.seed), "vs random" if game.get("mode") in ["full-training-random", "full-benchmark"] else "vs heuristic"])
 
-## Starts from the same catalogue and allowances as the recorded game.
+## Restore the recorded draw. Older games began with an empty board.
 func _select_game(index: int) -> void:
 	picker.select(index)
 	var game := games[index]
@@ -93,7 +93,8 @@ func _select_game(index: int) -> void:
 	frames.clear()
 	position_index = 0
 	failure = ""
-	if harness.start(CardCatalogue.starter_army(), int(game.action_allowance), int(game.deployment_allowance)):
+	if harness.start(CardCatalogue.starter_army(), int(game.action_allowance), int(game.deployment_allowance),
+			int(game.get("opening_draw", 0)), not game.has("opening_draw")):
 		frames.append(_capture(""))
 	else:
 		failure = "Could not initialize this game."
@@ -155,7 +156,8 @@ func _update_display() -> void:
 	field.queue_redraw()
 
 ## Draws the normal terrain and idle unit sprites using the live board's
-## axial spacing and terrain calibration. Shared hexes retain two sprites.
+## axial spacing and terrain calibration. Cropped idle views share the board height and foot baseline.
+## Shared hexes retain two sprites.
 func _draw_position() -> void:
 	if frames.is_empty(): return
 	var bounds := Rect2()
@@ -177,8 +179,8 @@ func _draw_position() -> void:
 		var sprite: Texture2D = unit.sprite
 		if sprite == null: continue
 		var tile := Match.get_hex(unit.hex)
-		var center := GuerraBoard.world_position(tile.coordinate) + Vector2(0, -18)
+		var center := GuerraBoard.world_position(tile.coordinate) + Vector2(0, 8.0 + BoardCharacter.BOARD_FEET - BoardCharacter.BOARD_HEIGHT * 0.5)
 		if units.any(func(other: Dictionary) -> bool: return other.hex == unit.hex and other.owner != unit.owner):
 			center.x += -32.0 if unit.owner == 1 else 32.0
-		var sprite_size := sprite.get_size() * 2.0 * zoom
+		var sprite_size := sprite.get_size() * (BoardCharacter.BOARD_HEIGHT / sprite.get_height()) * zoom
 		field.draw_texture_rect(sprite, Rect2(origin + center * zoom - sprite_size * 0.5, sprite_size), false)

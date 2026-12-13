@@ -19,31 +19,31 @@ static func mole_shaman(owner: int) -> UnitInfo:
 		1, true, sacrifice_friend()))
 	return unit
 
-## Positive Ember gains by another deployed friend capture one award per turn on this Wizard.
+## Each positive Ember addition to another friend triggers once per chain on this Wizard.
 static func lemming_wizard(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "lemming-wizard", "Lemming Wizard", 3, [Enum.region.INTERMEDIATE])
 	unit.effects.append(Collection.fire_DR(1, 3))
 	var gain := SynergyCatalogue.award_on(&"ember_added", UnitInfo.EMBER_COUNTER, 1, QuerySelector.new(),
 		other_friends(), null, Condition.EventPositive.new(&"amount"))
-	gain.once_per_turn_key = "friendly_ember"
+	gain.rule_text = "One or more Embers are put on another friend: +1 Ember."
 	unit.trigger_effects.append(gain)
 	return unit
 
-## The paid Sacrifice records current life before defeat, and the followup reads that frozen amount.
+## Instant Fire resolves on declaration. The separate paid Sacrifice records current life before defeat, and the followup reads that frozen amount.
 static func mole_alchemist(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "mole-alchemist", "Mole Alchemist", 2, [Enum.region.INTERMEDIATE])
-	unit.effects.append(Collection.fire_DR(1, 2))
+	unit.effects.append(Collection.fire_DR(1, 2, true))
 	var award := Effect.Verb.new(&"add_counter", SynergyActions.add_counter, SynergyActions.can_add_counter,
 		TargetRef.Kind.UNIT, TargetRef.Kind.UNIT, [UnitInfo.EMBER_COUNTER, RuleNumber.paid_amount(1)])
 	unit.effects.append(SynergyRules.command(SynergyRules.phrase(award, Selectors.Self.new(), true),
 		1, true, sacrifice_friend()))
 	return unit
 
-## Captures a deployed adjacent enemy hero's exact +1/+1 life event, then grants deployment and a Revive choice.
+## Fly 2 spends only self-Stun. Captures a deployed adjacent enemy hero's exact +1/+1 life event, then grants deployment and a Revive choice.
 static func flying_squirrel_thief(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "flying-squirrel-thief", "Flying Squirrel Thief", 1,
 		[Enum.region.INTERMEDIATE, Enum.region.FRONT])
-	unit.effects.append(Collection.movement(2, true))
+	unit.effects.append(Collection.movement(2, true, false, true))
 	var nearby_hero := Selectors.UnitsOn.new(DistanceSelector.new(1)).where(enemy_heroes())
 	var sequence := Effect.ConsequenceSequence.new([
 		SynergyRules.phrase(Verbs.grant_deployments(1), owner_player(), true),
@@ -53,28 +53,35 @@ static func flying_squirrel_thief(owner: int) -> UnitInfo:
 	unit.trigger_effects.append(Effect.on_event(gain, sequence))
 	return unit
 
-## Other loaded friends trigger retreat on attack declarations; the adjacent Bow aura still applies to either owner.
+## A loaded friend's attack declaration lets Hunter Walk up to two. The adjacent Bow aura applies to either owner.
 static func rat_hunter(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "rat-hunter", "Rat Hunter", 3, [Enum.region.FRONT])
 	var loaded := ProjectileUnits.new()
 	var adjacent := Selectors.UnitsOn.new(DistanceSelector.new(1)).where(loaded)
 	unit.continuous_effects.append(ContinuousEffect.have(adjacent, [Contribution.bow_values(1, 1)],
 		null, null, "Adjacent units with Projectiles have +1 Bow damage and +1 Bow range"))
-	var retreat := SynergyRules.phrase(Verbs.movement(1, false, true), RetreatHexes.new())
+	var retreat := SynergyRules.phrase(Verbs.movement(2, false, true), DistanceSelector.within(2))
 	var friendly_loaded := ProjectileUnits.new()
 	friendly_loaded.relative_owner = Enum.YOU
 	var declaration := Effect.EventPhrase.observe_attack_declaration(friendly_loaded)
-	unit.trigger_effects.append(Effect.on_event(declaration, retreat))
+	var response := Effect.on_event(declaration, retreat)
+	response.rule_text = "A friend with a Projectile attacks: this unit Walks 2."
+	unit.trigger_effects.append(response)
 	return unit
 
-## Own Bash declarations award Soul; positive X pays only Soul for Walk X followed by +X/+X through opposing End.
+## Deploy grants one Soul. Own Bash declarations grant the defender maximum life in Souls; positive X pays only Soul for Walk X followed by +X/+X through opposing End.
 static func guinea_pig_berserker(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "guinea-pig-berserker", "Guinea Pig Berserker", 4,
 		[Enum.region.STARTING, Enum.region.FRONT])
 	SynergyRules.resource(unit, &"Soul")
 	var bash := Effect.EventPhrase.observe(&"bash", Selectors.Self.new(), QuerySelector.new(),
 		TargetRef.Kind.UNIT, TargetRef.Kind.UNIT, &"target")
-	unit.trigger_effects.append(Effect.on_event(bash, SynergyRules.phrase(SynergyRules.counter(&"Soul", 1), Selectors.Self.new(), true)))
+	unit.trigger_effects.append(SynergyRules.on_deploy(&"Soul", 1))
+	var reward := SynergyRules.counter(&"Soul", 1)
+	reward.user_params[1] = RuleNumber.new(&"target_max_life")
+	var gain := Effect.on_event(bash, SynergyRules.phrase(reward, Selectors.Self.new(), true))
+	gain.rule_text = "This unit Charges: +X Soul, where X is the defender's maximum life."
+	unit.trigger_effects.append(gain)
 	var cost := Effect.CostPhrase.new(Selectors.Self.new(), Verbs.decrement_choice(),
 		Selectors.PropertyOf.new(Selectors.Self.new(), &"Soul"))
 	var x := RuleNumber.paid_amount(0)
@@ -99,12 +106,11 @@ static func mara_merchant(owner: int) -> UnitInfo:
 	unit.effects.append(Collection.shield_DR(2))
 	return unit
 
-## A selected adjacent friend's two Souls pay for consecutive friendly and enemy hand Disable choices.
+## One positive counter from either adjacent owner pays for consecutive friendly and enemy hand Disable choices.
 static func beaver_engineer(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "beaver-engineer", "Beaver Engineer", 3, [Enum.region.STARTING, Enum.region.FRONT])
 	unit.effects.append(Collection.cannon_DR(1, 3))
-	var cost := Effect.CostPhrase.new(Selectors.Self.new(), Verbs.decrement(2),
-		Selectors.PropertyOf.new(SynergyRules.friends_within(1, true), &"Soul"))
+	var cost := AdventurerRules.counter_cost(Selectors.UnitsOn.new(DistanceSelector.new(1)))
 	var enemy := AdventurerRules.enemies()
 	enemy.state = Enum.t_state.UNDEPLOYED
 	var friendly := SynergyRules.phrase(Verbs.disable(), AdventurerRules.friendly_zone(Enum.t_state.UNDEPLOYED))
@@ -116,7 +122,7 @@ static func beaver_engineer(owner: int) -> UnitInfo:
 	unit.effects.append(disable)
 	return unit
 
-## Bow spends one Projectile with its normal activity cost. Own Deploy loads two, and own Hit permanently raises Bow damage.
+## Deploy loads two shots. Each Hit grants permanent Bow damage and range.
 static func marmot_crossbowman(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "marmot-crossbowman", "Marmot Crossbowman", 1,
 		[Enum.region.STARTING, Enum.region.INTERMEDIATE])
@@ -125,7 +131,7 @@ static func marmot_crossbowman(owner: int) -> UnitInfo:
 		1, true, SynergyRules.spend(UnitInfo.PROJECTILE_COUNTER, 1), true))
 	unit.trigger_effects.append(SynergyRules.on_deploy(UnitInfo.PROJECTILE_COUNTER, 2))
 	unit.trigger_effects.append(SynergyRules.observe(&"hit", Selectors.Self.new(), QuerySelector.new(),
-		SynergyRules.phrase(Verbs.upgrade_bow(1, 0), Selectors.Self.new(), true)))
+		SynergyRules.phrase(Verbs.upgrade_bow(1, 1), Selectors.Self.new(), true)))
 	return unit
 
 ## Opponent-side Intermediate Paladin pays self-Stun for Bow or bundles it with enemy-hero Shield to protect a friend in Bash.
@@ -134,16 +140,16 @@ static func red_squirrel_paladin(owner: int) -> UnitInfo:
 	unit.deployment_enemy_side = true
 	unit.effects.append(SynergyRules.command(SynergyRules.phrase(Verbs.bow(2, 2), Selectors.BowTargets.new(2)), 1, false))
 	var friendly := SynergyRules.phrase(Verbs.shield(2), BashFriends.new())
-	var payment := Effect.CostPhrase.new(Selectors.Self.new(), Verbs.shield(2, true), enemy_heroes())
+	var payment := Effect.CostPhrase.new(Selectors.Self.new(), Verbs.shield(1, true), enemy_heroes())
 	var protection := SynergyRules.command(friendly, 1, false, payment)
 	protection.condition = Condition.Matches.new(friendly.target)
 	unit.effects.append(protection)
 	return unit
 
-## Its free Walk prefers a legal Bash; other deployed friends derive +1 Walk and no Fly bonus.
+## Walk 3 costs AS and requires a legal Charge when possible. Other friends have +1 Walk.
 static func jerboa_pirate(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "jerboa-pirate", "Jerboa Pirate", 2, [Enum.region.FRONT])
-	unit.effects.append(Collection.movement(2, false, true, true))
+	unit.effects.append(Collection.movement(3))
 	AdventurerCatalogue.passive(unit, &"must_bash")
 	unit.continuous_effects.append(ContinuousEffect.have(other_friends(),
 		[Contribution.action_values(&"move", [1])], null, null, "Other friends have +1 Walk"))
@@ -200,18 +206,3 @@ class BashFriends extends QuerySelector:
 		for bash in Match.bashes:
 			if bash != null and not bash.resolved and candidate.has_hex() and candidate.id in [bash.attacker_id, bash.defender_id]: return true
 		return false
-
-class RetreatHexes extends QuerySelector:
-	## The retreat projects only adjacent HEX candidates; movement legality checks path and occupancy afterward.
-	func _init() -> void:
-		super(TargetRef.Kind.HEX)
-
-	## Compare distances from the live attacking identity so a missing attacker or a non-away move cannot be selected.
-	func matches(candidate: TargetRef, ctx: RuleContext) -> bool:
-		if not super.matches(candidate, ctx) or ctx.triggering_event == null or not ctx.source.has_hex(): return false
-		var attacker := ctx.triggering_event.subject
-		if attacker == null or attacker.same(ctx.source) or not attacker.has_hex(): return false
-		var origin := Match.get_hex(ctx.source.hex_id()).coordinate
-		var threat := Match.get_hex(attacker.hex_id()).coordinate
-		var landing := Match.get_hex(candidate.id).coordinate
-		return DistanceSelector.hex_distance(origin, landing) == 1 and DistanceSelector.hex_distance(threat, landing) > DistanceSelector.hex_distance(threat, origin)

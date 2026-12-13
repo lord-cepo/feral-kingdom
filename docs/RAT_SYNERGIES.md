@@ -5,10 +5,10 @@ object-authored definitions; no rule-text parser is involved.
 
 | Card | Health / deployment | Actions | Other effects |
 | --- | --- | --- | --- |
-| Rat Dark Mage | 2 / Starting | Fire 2, range 2; default Walk 1 | Own death: choose one unit to Reset. |
+| Rat Dark Mage | 2 / Starting | Kindle Fire 2, range 2; default Walk 1 | Own death: choose one unit to Reset. |
 | Wild Rat | 3 / Starting | Walk 2 | Friendly unit death triggers activate one additional time. This is a static aura, not a death trigger on Wild Rat. |
-| Rat Musketeer | 2 / Front | Cannon 1, range 4; default Walk 1 | Any enemy death: choose another friendly defeated non-hero to return to hand. |
-| Rat Thief | 1 / Intermediate | Walk 2; Instant Bow 1, range 1 | Wound: choose one effect of the wounded unit to Copy. |
+| Rat Musketeer | 1 / Front | [S] Cannon 2, range 2; default Walk 1 | Enemy death within two: choose another friendly defeated non-hero to return to hand. |
+| Rat Thief | 1 / Intermediate | [A] Walk 2. [S] Instant Bow 1, range 1 | Wound: choose one effect of the wounded unit to Copy. |
 | Rat Warrior | 3 / Starting | Walk 2; pay 2 Soul plus normal activity/action cost for +1 deployment | Friendly return to hand: +1 Soul on this unit. |
 | Rat Pikeman | 2 / Intermediate | Walk 3 | Physical contribution equals your remaining deployments minus the opponent's, including negative differences. |
 | Rat Swordsman | 3 / Starting | Walk 2 | +1 physical while bashing; when its original defender leaves a Bash it initiated, +1 action on its owner's next turn. |

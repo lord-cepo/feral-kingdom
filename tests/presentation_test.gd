@@ -2,6 +2,7 @@
 extends Node
 
 var checks := 0
+var probe_calls := 0
 var failures := 0
 
 ## Regression assertions report failures through both the Godot log and the scene's final exit status.
@@ -27,13 +28,19 @@ func _ready() -> void:
 	var unit := Match.army[0]
 	unit.t_state = Enum.t_state.DEPLOYED
 	unit.ihx = 0
+	Match.players[unit.player].selected_hero_id = unit.iun
+	Match.active_player = unit.player
 	unit.active = true
 	Match.state_changed.emit()
 	var movement: Effect
 	for effect: Effect in unit.effects:
 		if effect.consequence.verb.name == &"move": movement = effect
 	check(movement != null, "Hero receives rulebook implicit walking")
-	check(Match.rules_runner.submit(movement, TargetRef.unit(unit.iun), true), "Managed walk opens target selection")
+	var started := Match.rules_runner.submit(movement, TargetRef.unit(unit.iun), true)
+	check(started and Match.rules_runner.active != null, "Managed walk opens target selection")
+	if not started or Match.rules_runner.active == null:
+		get_tree().quit(1)
+		return
 	var chooser := Match.rules_runner.active.current
 	check(not chooser.candidates.is_empty(), "Walk has legal targets")
 	if chooser.candidates.is_empty():
@@ -74,7 +81,7 @@ func _ready() -> void:
 	var phrase := Effect.ConsequencePhrase.new(Selectors.Self.new(), verb, Selectors.Self.new())
 	var effect := Collection.with_action_policy(phrase, true, false)
 	check(Match.rules_runner.submit(effect, TargetRef.unit(unit.iun), true), "Unregistered verb opens normally")
-	check(Match.rules_runner.active.current.choose(TargetRef.unit(unit.iun)), "Unregistered verb commits normally")
+	check(probe_calls == 1, "Fixed SELF commits automatically exactly once")
 	await wait_until(func() -> bool: return not Match.rules_runner.busy(), "Probe action and phase animations finish")
 	check(board.action_history[unit.iun].actions.size() == 1, "Target/resolved events are deduplicated")
 	check(board._offer_action_replay(unit.ihx), "Unregistered verb gets automatic replay")
@@ -105,6 +112,9 @@ func _check_bash_damage_order(board: GuerraBoard) -> void:
 	var attacker := Match.army[1]
 	var defender := Match.army[4]
 	var tile: HexInfo = Match.map.filter(func(hex: HexInfo) -> bool: return hex.region == Enum.region.FRONT).front()
+	# Start off board so setting up two life cannot trigger a pre-combat Slash.
+	defender.t_state = Enum.t_state.UNDEPLOYED
+	board.refresh_board()
 	for unit in [attacker, defender]:
 		unit.t_state = Enum.t_state.DEPLOYED
 		unit.ihx = tile.hex_id
@@ -121,6 +131,7 @@ func _check_bash_damage_order(board: GuerraBoard) -> void:
 	var survivor := cell.unit_figures.get_node("UnitFigure_%d" % attacker.iun) as BoardCharacter
 	var casualty := cell.unit_figures.get_node("UnitFigure_%d" % defender.iun) as BoardCharacter
 	var side_x := survivor.position.x
+	check(not is_instance_valid(board.life_feedback.get(defender.get_instance_id())), "No pending Slash before Bash")
 	CombatResolver.resolve_bash(bash, 2)
 	check(defender.t_state == Enum.t_state.DEFEATED and cell.bash_feedback_held, "Rules defeat immediately while the split layout holds")
 	var feedback: Variant = board.life_feedback.get(defender.get_instance_id())
@@ -128,7 +139,7 @@ func _check_bash_damage_order(board: GuerraBoard) -> void:
 	if not is_instance_valid(feedback): return
 	await wait_until(func() -> bool: return is_instance_valid(feedback) and feedback.damage_started, "Slash starts")
 	check(not feedback.life_revealed and board.life_number(defender).contains("]2[/font_size]"),
-		"Slash keeps the old life visible")
+		"Slash keeps the old life visible (previous %s, shown %s, revealed %s)" % [feedback.previous_life, board.life_number(defender), feedback.life_revealed])
 	await wait_until(func() -> bool: return is_instance_valid(feedback) and feedback.life_revealed, "Life changes after Slash")
 	check(not feedback.death_started and is_equal_approx(survivor.position.x, side_x), "Life changes before Skull while the survivor remains on its side")
 	await wait_until(func() -> bool: return is_instance_valid(feedback) and feedback.death_started, "Skull starts after the life reveal")
@@ -146,6 +157,7 @@ func wait_until(predicate: Callable, message: String) -> void:
 
 ## The new test-only verb emits target/resolved notifications without mutating the model, exercising automatic capture/deduplication.
 func _probe_action(subject: TargetRef, target: TargetRef) -> bool:
+	probe_calls += 1
 	Match.action_event.emit(EffectEvent.new(&"presentation_probe", subject, target, {}, &"target"))
 	Match.action_event.emit(EffectEvent.new(&"presentation_probe", subject, target, {}, &"resolved"))
 	return true

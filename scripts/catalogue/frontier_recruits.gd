@@ -19,43 +19,48 @@ static func beaver_bard(owner: int) -> UnitInfo:
 		TargetRef.Kind.UNIT, TargetRef.Kind.UNIT, &"target")
 	var rally := Effect.on_event(bash, Effect.ConsequenceSequence.new([
 		SynergyRules.phrase(Verbs.shield(1), attacker, true), SynergyRules.phrase(Verbs.mshield(1), attacker, true)]), Rally.new())
-	rally.rule_text = "Friend Bashes from an adjacent hex: it gets +1 Shield and +1 Mshield."
+	rally.rule_text = "Friend Charges from an adjacent hex: it gets +1 Shield and +1 Mshield."
 	unit.trigger_effects.append(rally)
 	return unit
 
-## Mend restores one life within two; other wounded friends retain their global control contribution.
+## Walk pays only self-Stun. Other wounded friends contribute two extra control in their own regions.
 static func chinchilla_druid(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "chinchilla-druid", "Chinchilla Druid", 2, [Enum.region.INTERMEDIATE, Enum.region.FRONT])
-	unit.effects.append(Collection.movement(2))
+	unit.effects.append(Collection.movement(2, false, false, true))
 	unit.effects.append(Collection.mend_DR(1, 2))
-	unit.continuous_effects.append(ContinuousEffect.have(FrontierCatalogue.other_friends(), [Contribution.regional_strength(1)],
-		null, Condition.Wounded.new(), "Other wounded friends have +1 control"))
+	unit.continuous_effects.append(ContinuousEffect.have(FrontierCatalogue.other_friends(), [Contribution.regional_strength(2)],
+		null, Condition.Wounded.new(), "Other wounded friends have +2 control"))
 	return unit
 
-## Return pays only self-Stun and takes an adjacent friend. The separate trigger still measures both distances within two.
+## Return pays only self-Stun and takes an adjacent friend. Any other Return can relocate a deployed friend to the vacated hex.
 static func dormouse_bard(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "dormouse-bard", "Dormouse Bard", 1, [Enum.region.INTERMEDIATE])
 	unit.effects.append(Collection.movement(2))
 	var recall := SynergyRules.command(SynergyRules.phrase(Verbs.return_to_hand(),
 		Selectors.UnitsOn.new(DistanceSelector.new(1)).where(FrontierCatalogue.other_friends())), 1, false)
-	recall.rule_text = "[lb]S[rb] Return an adjacent friend."
+	recall.rule_text = "[lb]S[rb]: Return an adjacent friend."
 	unit.effects.append(recall)
-	var movable := QuerySelector.new()
-	movable.state = Enum.t_state.DEPLOYED
+	var movable := WoodlandRules.friends()
 	movable.excluded_type = Enum.type.TEMPLE
-	var relocate := Effect.ConsequencePhrase.new(Selectors.UnitsOn.new(DistanceSelector.within(2)).where(movable),
+	var relocate := Effect.ConsequencePhrase.new(movable,
 		Verbs.relocate(), Selectors.EventHex.new(&"last_hex"), Effect.Phrase.TargetMode.ALL)
-	var relief := SynergyRules.observe(&"return_to_hand", QuerySelector.new(), OtherUnit.new(), relocate, NearbyReturn.new())
+	var relief := SynergyRules.observe(&"return_to_hand", QuerySelector.new(), OtherUnit.new(), relocate, VacantReturn.new())
 	relief.policy = Effect.Policy.OPTIONAL
-	relief.rule_text = "Another unit Returns within 2: you may move a unit within 2 onto its former hex."
+	relief.rule_text = "Another unit Returns: you may move a friend to the returned unit's former hex."
 	unit.trigger_effects.append(relief)
 	return unit
 
-## Every eligible attack declaration forces the Jester's two-step Flee before impact, with no payment.
+## Spend only one Soul to double the counters on another deployed unit. Every eligible attack declaration forces the Jester's two-step Flee before impact, with no payment.
 static func guinea_pig_jester(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "guinea-pig-jester", "Guinea Pig Jester", 2, [Enum.region.INTERMEDIATE])
 	unit.effects.append(Collection.movement(2))
-	unit.effects.append(Collection.bow_DR(1, 2))
+	var double := Effect.Verb.new(&"double_counters", SynergyActions.double_counters, SynergyActions.can_double_counters,
+		TargetRef.Kind.UNIT, TargetRef.Kind.UNIT)
+	var other := OtherUnit.new()
+	other.state = Enum.t_state.DEPLOYED
+	var trick := SynergyRules.command(SynergyRules.phrase(double, other), 0, false, SynergyRules.spend(&"Soul", 1))
+	trick.rule_text = "[lb][rb] -1 Soul: Double all counters on another unit."
+	unit.effects.append(trick)
 	SynergyRules.resource(unit, &"Soul")
 	unit.trigger_effects.append(SynergyRules.on_deploy(&"Soul", 1))
 	var enemy := QuerySelector.new()
@@ -67,21 +72,20 @@ static func guinea_pig_jester(owner: int) -> UnitInfo:
 	unit.trigger_effects.append(dodge)
 	return unit
 
-## Mshield targets a friend at any distance. Each magically shielded friend surviving physical contact gains life and Shield.
+## Mshield targets a friend at any distance. Each magically shielded friend surviving physical contact gains two Shield.
 static func hedgehog_cleric(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "hedgehog-cleric", "Hedgehog Cleric", 3, [Enum.region.STARTING])
 	var ward := SynergyRules.command(SynergyRules.phrase(Verbs.mshield(1), WoodlandRules.friends()))
-	ward.rule_text = "1 Mshield on friend."
+	ward.rule_text = "+1 Mshield on friend."
 	unit.effects.append(ward)
 	var survivor := Selectors.Reference.new(Selectors.Anchor.EVENT_TARGET).where(WoodlandRules.friends())
 	var treatment := SynergyRules.observe(&"hit", QuerySelector.new(), WoodlandRules.friends(),
-		Effect.ConsequenceSequence.new([SynergyRules.phrase(Verbs.up_life(3, 0), survivor, true),
-			SynergyRules.phrase(Verbs.shield(1), survivor, true)]), SurvivingContact.new(true))
-	treatment.rule_text = "Friend with 1+ Mshield survives a physical attack: +3 heart and +1 Shield on it."
+		SynergyRules.phrase(Verbs.shield(2), survivor, true), SurvivingContact.new())
+	treatment.rule_text = "Friend with 1+ Mshield survives a physical attack: +2 Shield on it."
 	unit.trigger_effects.append(treatment)
 	return unit
 
-## Deploy loads two shots. Every surviving friendly Wound gets two Shield before its free Flee choice.
+## Deploy loads two shots. Each friendly Cannon target gains two Shield and Flees before impact.
 static func hedgehog_musketeer(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "hedgehog-musketeer", "Hedgehog Musketeer", 2, [Enum.region.FRONT])
 	unit.effects.append(Collection.movement(1))
@@ -91,13 +95,16 @@ static func hedgehog_musketeer(owner: int) -> UnitInfo:
 		DistanceSelector.within(3, Selectors.Anchor.SUBJECT)), 1, true, SynergyRules.spend(UnitInfo.PROJECTILE_COUNTER, 1), true))
 	var recipient := Selectors.Reference.new(Selectors.Anchor.EVENT_TARGET)
 	var flee := Effect.ConsequencePhrase.new(recipient, Verbs.flee(), Selectors.FleeDestinations.new())
-	var brace := SynergyRules.observe(&"wound", Selectors.Self.new(), WoodlandRules.friends(),
-		Effect.ConsequenceSequence.new([SynergyRules.phrase(Verbs.shield(2), recipient, true), flee]), SurvivingContact.new())
-	brace.rule_text = "This unit wounds a friend: target gets +2 Shield and Flees."
+	var targeting := Effect.EventPhrase.observe(&"cannon_target", Selectors.Self.new(), WoodlandRules.friends(),
+		TargetRef.Kind.UNIT, TargetRef.Kind.UNIT, &"target")
+	var brace := Effect.on_event(targeting,
+		Effect.ConsequenceSequence.new([SynergyRules.phrase(Verbs.shield(2), recipient, true), flee]))
+	brace.before_attack_resolution = true
+	brace.rule_text = "This unit uses Cannon: each friend on its line gets +2 Shield and Flees."
 	unit.trigger_effects.append(brace)
 	return unit
 
-## The Monk moves a stored Stun without activity/token costs and derives one action from the enemy hero's live Stun.
+## Monk pays S and one adjacent friendly Stun to grant one enemy Stun. Enemy hero Stun still controls the extra action.
 static func lemming_monk(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "lemming-monk", "Lemming Monk", 1, [Enum.region.INTERMEDIATE])
 	unit.effects.append(Collection.movement(2))
@@ -105,9 +112,9 @@ static func lemming_monk(owner: int) -> UnitInfo:
 		UnitInfo.STUN_COUNTER)
 	var pay := Effect.CostPhrase.new(Selectors.Self.new(), Verbs.decrement(1), donor)
 	var transfer := SynergyRules.command(SynergyRules.phrase(SynergyRules.counter(UnitInfo.STUN_COUNTER, 1),
-		AdventurerRules.enemies()), 0, false, pay)
+		AdventurerRules.enemies()), 1, false, pay)
 	transfer.condition = Condition.Matches.new(transfer.consequence.target)
-	transfer.rule_text = "[lb][rb] -1 Stun from adjacent friend: +1 Stun on enemy."
+	transfer.rule_text = "[lb]S[rb] -1 Stun from adjacent friend: +1 Stun on enemy."
 	unit.effects.append(transfer)
 	unit.continuous_effects.append(ContinuousEffect.while_self(EnemyHeroStunned.new(), [Contribution.player_actions(1)],
 		"While the enemy hero has 5+ Stun: +1 action"))
@@ -118,10 +125,10 @@ static func mara_witch(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "mara-witch", "Mara Witch", 1, [Enum.region.INTERMEDIATE])
 	unit.effects.append(Collection.movement(1))
 	unit.effects.append(Collection.fire_DR(1, 3))
-	var disable := Effect.CostPhrase.new(Selectors.Self.new(), Verbs.disable(), AdventurerRules.friendly_zone(Enum.t_state.UNDEPLOYED))
+	var disable := AdventurerRules.disable_cost()
 	var offering := SynergyRules.command(SynergyRules.phrase(SynergyRules.counter(UnitInfo.EMBER_COUNTER, 2),
 		SynergyRules.friends_within(2)), 1, false, disable)
-	offering.rule_text = "[lb]S[rb] Disable a friend: give 2 Ember to a friend within 2."
+	offering.rule_text = "[lb]S[rb] Disable a friend: +2 Ember to a friend within 2."
 	unit.effects.append(offering)
 	return unit
 
@@ -145,7 +152,7 @@ static func distance_from(source: TargetRef, hex_id: int) -> int:
 	return DistanceSelector.hex_distance(Match.get_hex(source.hex_id()).coordinate, tile.coordinate)
 
 class OtherUnit extends QuerySelector:
-	## The Return target may belong to either player, but the Bard cannot trigger off its own departure.
+	## Both Bard and Jester accept either owner and exclude their own identity.
 	func matches(candidate: TargetRef, ctx: RuleContext) -> bool:
 		return super.matches(candidate, ctx) and ctx != null and not candidate.same(ctx.source)
 
@@ -155,12 +162,11 @@ class Rally extends Condition:
 		var history := ctx.triggering_event.data
 		return FrontierRecruits.distance_from(ctx.source, int(history.get("origin_hex", -1))) == 1
 
-class NearbyReturn extends Condition:
+class VacantReturn extends Condition:
 	## The returned identity has left the board, so the trigger uses its captured hex and only a vacant destination.
 	func test(ctx: RuleContext) -> bool:
 		var hex_id := int(ctx.triggering_event.data.get("last_hex", -1))
-		var distance := FrontierRecruits.distance_from(ctx.source, hex_id)
-		return distance in [0, 1, 2] and Match.occupants(hex_id).is_empty()
+		return Match.get_hex(hex_id) != null and Match.occupants(hex_id).is_empty()
 
 class IncomingAttack extends Condition:
 	## Bash binds its defender, Bow/Fire bind their original victim, and Cannon threatens every hex on its captured line.
@@ -176,16 +182,12 @@ class IncomingAttack extends Condition:
 			return tile != null and CombatResolver.can_flee_to(ctx.source, TargetRef.hex(tile.hex_id), 2))
 
 class SurvivingContact extends Condition:
-	var requires_mshield: bool
-	## Cleric requires Mshield on physical contact; Musketeer's Wound pattern only requires survival.
-	func _init(mshield_contact: bool = false) -> void:
-		requires_mshield = mshield_contact
 	## Hit/Wound capture sees post-damage life. Physical contact has left the victim's Mshield balance intact.
 	func test(ctx: RuleContext) -> bool:
 		var event := ctx.triggering_event
 		var victim := Match.get_unit(event.target.id)
 		if victim.actual_life <= 0: return false
-		return not requires_mshield or (event.data.get("kind") in [&"bow", &"gore", &"bash"] \
+		return (event.data.get("kind") in [&"bow", &"gore", &"bash"] \
 			and victim._counter_value(UnitInfo.MSHIELD_COUNTER) >= 1)
 
 class EnemyHeroStunned extends Condition:

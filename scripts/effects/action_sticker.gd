@@ -2,7 +2,7 @@
 class_name ActionSticker
 extends RefCounted
 
-enum Kind { INSTANT, PIERCE, TIRELESS, ACTION_FREE }
+enum Kind { INSTANT, PIERCE, TIRELESS, ACTION_FREE, KINDLE }
 
 var kind: Kind
 

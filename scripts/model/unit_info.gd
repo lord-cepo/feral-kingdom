@@ -62,6 +62,8 @@ var t_state := Enum.t_state.UNDEPLOYED
 var printed_state: Dictionary = {}
 var max_life_changes: Array[Dictionary] = []
 var ability_upgrades: Array[Dictionary] = []
+## Setup choice in board coordinates. Gameplay movement only changes ihx.
+var opening_hex := -1
 var deployment_enemy_side := false
 ## RulesRunner records limited trigger captures here; hand entry clears the field instance's ledger.
 var trigger_turns: Dictionary = {}

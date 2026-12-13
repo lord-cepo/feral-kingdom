@@ -1,6 +1,8 @@
 ## Army-menu lobby controls; NetworkSession owns the socket and survives the game scene handoff.
 extends VBoxContainer
 
+const Opening = preload("res://scripts/runtime/opening.gd")
+
 var host_mode := true
 var decks: Dictionary = {}
 var pending_army: Array = []
@@ -100,13 +102,10 @@ func _capture_army(size: int) -> bool:
 	if army.selected < 0:
 		_notice("Build and save an army first.")
 		return false
-	var keys: Array = decks.get(army.get_item_text(army.selected), {}).get("units", [])
-	var previous: Dictionary = NetworkSession.room
-	NetworkSession.room = {"settings": {"army_size": size}}
-	var valid := not NetworkSession.make_army([keys, keys]).is_empty()
-	NetworkSession.room = previous
+	var keys := Opening.encode(decks[army.get_item_text(army.selected)])
+	var valid := keys.size() == size and not Opening.decode(keys, 1, RegionMap.layout()).is_empty()
 	if not valid:
-		_notice("Choose a saved army with %d distinct units and exactly one hero." % size)
+		_notice("Choose a saved army with %d distinct units and a legal opening trio including the hero." % size)
 		return false
 	pending_army = keys.duplicate()
 	submitted_room = ""
@@ -117,7 +116,7 @@ func _capture_army(size: int) -> bool:
 func _join_room(id: String, size: int) -> void:
 	if _capture_army(size): NetworkSession.lobby_command({"type": "join", "room_id": id})
 
-## Host Leave lobby clears pending automatic submission/start state and asks the relay to release the room.
+## Either seat can leave to repair conflicting opening positions before play.
 func _leave_lobby() -> void:
 	pending_army.clear()
 	submitted_room = ""
@@ -128,9 +127,9 @@ func _leave_lobby() -> void:
 func _notice(text: String) -> void:
 	status.text = text
 
-## Room/ready updates rebuild compact listings and retain the selected saved army by name.
+## Only start after guest_army validates both openings. Room/ready updates rebuild compact listings and retain the selected saved army by name.
 func _refresh() -> void:
-	leave_button.visible = host_mode and not NetworkSession.room.is_empty()
+	leave_button.visible = not NetworkSession.room.is_empty()
 	create_button.visible = host_mode and NetworkSession.room.is_empty()
 	controls.visible = host_mode and NetworkSession.room.is_empty()
 	var chosen := army.get_item_text(army.selected) if army.selected >= 0 else ""
@@ -147,7 +146,7 @@ func _refresh() -> void:
 			if NetworkSession.local_player == 1: NetworkSession.armies = [pending_army.duplicate(), []]
 			NetworkSession.lobby_command({"type": "ready", "ready": true, "army": pending_army})
 		var players: Array = room.get("players", [])
-		if NetworkSession.local_player == 1 and not start_requested and room.get("phase") == "waiting" and players.size() == 2 and players.all(func(seat: Variant) -> bool: return seat is Dictionary and seat.get("ready", false) and seat.get("connected", false)):
+		if NetworkSession.local_player == 1 and NetworkSession.armies.size() == 2 and not NetworkSession.armies[1].is_empty() and not start_requested and room.get("phase") == "waiting" and players.size() == 2 and players.all(func(seat: Variant) -> bool: return seat is Dictionary and seat.get("ready", false) and seat.get("connected", false)):
 			start_requested = true
 			NetworkSession.lobby_command({"type": "start"})
 		var lines := ["%s · %d units · %d deployments" % [room.get("title", "Game"), room.get("settings", {}).get("army_size", 0), room.get("settings", {}).get("deployments", 0)]]

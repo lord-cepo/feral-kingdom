@@ -19,21 +19,21 @@ Implicit Walk one remains unless a printed ordinary Walk/Fly replaces it.
 | --- | ---: | --- | --- |
 | Porcupine Barbarian | 3 | IF | Walk 2; live +X/+X, X distinct adjacent friends. |
 | Marmot Berserker | 4 | S | [S] Walk onto an enemy within 2 with normal path legality; [AS] Shield 2/0. |
-| Dormouse Rogue | 2 | Opponent I | [AS] remove one adjacent enemy counter: gain one of that exact kind; [AS] remove one own counter: defeat a deployed enemy. |
-| Flying Squirrel Ranger | 2 | I | Pierce Bow 1/3; Mshield 1/1. |
-| Tamia Hunter | 2 | S | Printed control +2; [AS] remove one adjacent friend's counter: Reset any unit within 2. |
-| Jerboa Scout | 1 | S | [A] Walk 2; +1 player action while on enemy Starting, regardless of control. |
-| Dormouse Witch | 2 | I | Fly 2; Fire 1/2; [AS] remove one Ember from any deployed friend: permanent Fire damage +1/range +0. |
-| Rat Warlock | 1 | IF | Stun 1/2; [3S] Disable a friendly hand card: Revive a friend, including the disabled card. |
-| Red Squirrel Druid | 2 | I | [AS] spend one Soul: +0 current/+1 maximum life; live +X/+X, X maximum life minus 2. |
+| Dormouse Rogue | 2 | Opponent I | [A] -1 counter from an adjacent enemy: +1 of the same kind. [AS] -1 own counter: defeat a deployed enemy. [S]: Walk 1. |
+| Flying Squirrel Ranger | 2 | I | Pierce Bow 1/3. +1 Mshield within 2. |
+| Tamia Hunter | 2 | S | Printed control +2; [S] remove one adjacent friend's counter: Reset any unit within 2. |
+| Jerboa Scout | 1 | S | [A] Walk 1; +1 player action while on enemy Starting, regardless of control. |
+| Dormouse Witch | 2 | I | [AS] Fly 2. Fire 1/3. [] -1 Ember from any deployed friend: permanent Fire damage +1/range +0. |
+| Rat Warlock | 1 | IF | [S] Stun 1/2; [3S] Disable a friendly hand card: Revive a friend, including the disabled card. |
+| Red Squirrel Druid | 2 | I | [] spend one Soul: +0 current/+1 maximum life; live +X/+X, X maximum life minus 2. |
 | Porcupine Shaman | 2 | F | [3S] Stun 2/2; [A] spend one deployment: Return any two distinct bashing units. |
 | Mouse Summoner | 1 | S | Mshield 2/1; [AS] Return a friend: deploy a friendly hand card on its former hex, including the same friend. |
-| Chinchilla Alchemist | 1 | S | A positive Ember addition to a deployed friend: +1 Soul; [AS] spend three Soul: Instant Fire 1/3. |
+| Chinchilla Alchemist | 1 | S | A positive Ember addition to a deployed friend: +1 Soul; [] -1 Soul: Instant Fire 1/3. |
 | Guinea Pig Cleric | 3 | I | [AS] +1 to an already-present counter type on an adjacent friend, including value zero; any unit Returns: Reset any unit. |
 | Marmot Monk | 3 | F | Shield 1 to any deployed friend; Mshield 1 to any deployed friend. |
-| Lemming Healer | 2 | SI | Walk 2; Mend 1/2. |
-| Tamia Bard | 1 | Opponent I | Push 1/2; adjacent units of either owner have Bow damage +1/range +0. |
-| Jerboa Jester | 2 | I | Pull 1/3; enemy newly gains control of this unit's region: Instant Bow 2/2. |
+| Lemming Healer | 2 | SI | [S] Walk 2. [A] Mend 1/2. |
+| Tamia Bard | 1 | Opponent I | [S] Push 1/2; adjacent units of either owner have Bow damage +1/range +0. |
+| Jerboa Jester | 2 | I | Pull 1/3; an enemy enters this unit's region and takes control: 3P Bow to that enemy. |
 | Rat Pirate | 2 | Opponent I | [A] Walk 2; Fast. |
 | Beaver Blacksmith | 3 | I | Fast; Steady. |
 | Guinea Pig Merchant | 2 | IF | Friend dies: +1 Soul; separate [AS] spend-one-Soul commands grant adjacent friend Pierce or Instant for its next Fire. |
@@ -70,8 +70,7 @@ irrespective of amount. UNIT awards, transfers and PROPERTY changes share one
 canonical occurrence. Zero/removal/consumption, enemies and off-board recipients
 do not qualify. Soul awards cannot recursively trigger Ember watchers.
 
-Jester captures one occurrence per geographical region becoming enemy-owned,
-including neutral-to-enemy. Repeated refresh, friendly ownership and changes in
+Jester captures the entrant only when its arrival changes regional control to its owner. Repeated refresh, friendly ownership and changes in
 other regions do not qualify. Caches update before occurrence publication.
 Setup and snapshot restoration rebuild the cache without publishing control-gain
 occurrences; loading a match cannot grant a fictional Jester attack.
@@ -90,7 +89,7 @@ occurrences; loading a match cannot grant a fictional Jester attack.
   `RuleBinding.UNIT_ID` supplies Shaman's first choice. Normal references stay live.
 - `AdventurerRules.BashingUnits` enumerates distinct participants; `return_two`
   checks both before two standard Return actions within one mutation boundary.
-- `Match.refresh_control` emits `gain_region` after updating caches.
+- `Match.refresh_after_entry` publishes `enter_and_control` after updating caches.
   `AdventurerRules.OwnRegion` restricts Jester's watcher.
 - `UnitInfo._change_action_counter` and `Action.change_counter` call
   `UnitInfo.publish_ember_gain`; event matching captures Alchemist.
@@ -131,3 +130,6 @@ spends no player action. Enemy-only destinations and ordinary path legality rema
 Example: using Walk onto an enemy keeps your remaining player actions unchanged.
 `adventurer_units_test.gd::test_berserker_stun_only_walk` covers the committed cost,
 activity, owner eligibility and invalid destinations; run only on a TEST request.
+
+AdventurerRules.rogue_steal binds the stolen kind to cost_0 in its payment
+bundle so preview and execution both use the selected enemy property.

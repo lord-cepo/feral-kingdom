@@ -238,7 +238,8 @@ func test_upgrade_persistence() -> void:
 	Match.get_property(TargetRef.property(TargetRef.unit(mouse.iun), &"Soul")).value = 1
 	check(Match.rules_runner.submit(mouse.effects[1], TargetRef.unit(mouse.iun)), "Soul Upgrade starts its AC")
 	pay_bundle(mouse, &"Soul")
-	check(choose(TargetRef.unit(archer.iun)), "Upgrade first chooses a friendly unit")
+	var remote := add(CardCatalogue.rat_thief(1), 3)
+	check(not choose(TargetRef.unit(remote.iun)) and choose(TargetRef.unit(archer.iun)), "Upgrade requires a friend within one")
 	var bow: EffectOption
 	for option in archer.effect_options():
 		if option.category == &"effects" and option.definition.consequence.verb.name == &"bow": bow = option
@@ -250,6 +251,6 @@ func test_upgrade_persistence() -> void:
 	var saved: Dictionary = snapshot._capture_state()
 	archer.ability_upgrades.clear()
 	snapshot._apply_state(saved)
-	check(archer.ability_upgrades.size() == 1 and archer.ability_bonus(archer.effects[1].consequence.verb).x == 1, "Snapshot restores the recipient's chosen ability bonus")
+	check(archer.ability_upgrades.size() == 1 and archer.ability_bonus(archer.effects[1].consequence.verb) == Vector2i.ONE, "Snapshot restores the recipient's chosen ability bonus")
 	Action.reset_unit(TargetRef.unit(mouse.iun), TargetRef.unit(archer.iun))
 	check(archer.ability_upgrades.is_empty(), "Reset removes chosen-ability upgrades")

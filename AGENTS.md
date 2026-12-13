@@ -2,6 +2,10 @@
 
 ## Scope
 
+For card effects, terminology and rule text, read [the card wording guide](skills/feral-card-wording/SKILL.md) before editing.
+
+Write all code, comments, documentation and in-game copy in English, even when the request is in Italian.
+
 Follow `docs/ROADMAP.md` for the staged route to JS feature parity and readable,
 owner-maintainable code. Implement stages only when requested; the roadmap is
 not authorization to start the entire port. Document every new or changed

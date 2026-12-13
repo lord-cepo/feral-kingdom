@@ -80,13 +80,13 @@ static func on_deploy(key: StringName, amount: int) -> Effect:
 	return Effect.on_event(event, phrase(counter(key, amount), Selectors.Self.new(), true))
 
 ## Upgrade first chooses an in-range friendly recipient with a numeric ability, then addresses that exact ability's stable PROPERTY.
-static func upgrade(radius: int, soul_cost: int) -> Effect:
+static func upgrade(radius: int, soul_cost: int, reach_bonus: int = 0) -> Effect:
 	var eligible := Selectors.UpgradeUnits.new()
 	eligible.relative_owner = Enum.YOU
 	var choice := phrase(Verbs.choose_upgrade_unit(), friends_within(radius).where(eligible))
 	var effect := command(choice, 1, true, spend(&"Soul", soul_cost))
 	effect.consequence = Effect.ConsequenceSequence.new([choice,
-		phrase(Verbs.upgrade_ability(1, 0), Selectors.UpgradeOptions.new(
+		phrase(Verbs.upgrade_ability(1, reach_bonus), Selectors.UpgradeOptions.new(
 			Selectors.Completed.new(&"step_0", &"targets", TargetRef.Kind.UNIT)))])
 	return effect
 

@@ -36,11 +36,14 @@ const TURN_POSE_DURATION := 0.12
 const IDLE_OPACITY := 0.4
 ## Normal and Bash unit/info hover transitions share this duration.
 const HOVER_FADE_DURATION := 0.18
-## Sprite-local 16px becomes a 48-world-pixel drop through the existing 2x scale and 1.5x shader enlargement.
-const DEPLOY_LIFT := 16.0
+## The median idle silhouette is 48 pixels tall. Preserve its previous 3x world size.
+const BOARD_HEIGHT := 144.0
+const BOARD_FEET := 52.0
+const DEPLOY_LIFT := 48.0
 var unit_id := -1
 var facing_frames: Array[Texture2D] = []
 var idle_frame: Texture2D
+var animation_center_x := 0.0
 var walk_frames: Array[Texture2D] = []
 var walk_cycles: Dictionary = {}
 var action_frames: Array[Texture2D] = []
@@ -56,7 +59,6 @@ var turn_for_action := false
 var deploy_elapsed := -1.0
 var deploy_offset := 0.0
 var inactive_blend := 0.0
-var ground_level := 0.0
 var foot_levels: Dictionary = {}
 var hovered := false
 var following_pointer := false
@@ -89,9 +91,9 @@ static func _appearance_key(unit: UnitInfo) -> String:
 static func portrait_path(unit: UnitInfo) -> String:
 	return SHEET_ROOT + _appearance_key(unit) + ".portrait.tres" if supports(unit) else ""
 
-## The replay viewer uses the same idle frame as a stationary board figure.
+## The replay viewer draws a tightly cropped view of the stationary board pose.
 static func replay_texture(unit: UnitInfo) -> Texture2D:
-	return _art_for(_appearance_key(unit)).get("idle") if supports(unit) else null
+	return _art_for(_appearance_key(unit)).get("visible_idle") if supports(unit) else null
 
 ## Startup prepares one GPU texture per available PixelLab character; thousands of frame views are lightweight shared AtlasTextures.
 ## LocalMatchController calls once before accepting input; subsequent matches reuse the sheets and baked metadata.
@@ -102,6 +104,7 @@ static func preload_art() -> bool:
 	return true
 
 ## Reconstructs native-sized frame views from one lossless atlas and baked bounds/feet; both board and trays share this immutable pack.
+## Cache a cropped idle view for replay and board sizing without changing animation canvases.
 ## build_character_sheets.py supplies metadata. No individual PNG load, image decode or GPU readback occurs during pose changes.
 static func _art_for(key: String) -> Dictionary:
 	if _art_cache.has(key): return _art_cache[key]
@@ -139,7 +142,18 @@ static func _art_for(key: String) -> Dictionary:
 	all_frames.append_array(action)
 	all_frames.append(idle)
 	if all_frames.has(null) or stand.is_empty() or action.is_empty(): return {}
+	var silhouette: Rect2 = bounds[idle.get_instance_id()]
+	if not silhouette.has_area(): return {}
+	var visible_idle := AtlasTexture.new()
+	visible_idle.atlas = sheet
+	visible_idle.region = Rect2((idle as AtlasTexture).region.position + silhouette.position, silhouette.size)
+	visible_idle.filter_clip = true
+	feet[visible_idle.get_instance_id()] = silhouette.size.y * 0.5
+	bounds[visible_idle.get_instance_id()] = Rect2(Vector2.ZERO, silhouette.size)
 	var pack := {"sheet": sheet, "facings": facings, "seated": seated, "walk": cycles, "idle": idle, "stand": stand, "action": action, "feet": feet, "bounds": bounds, "views": views}
+	pack.visible_idle = visible_idle
+	# Keep the original horizontal registration when switching to an uncropped clip.
+	pack.animation_center_x = idle.get_width() * 0.5 - silhouette.get_center().x
 	_art_cache[key] = pack
 	return pack
 
@@ -180,7 +194,7 @@ static func frame_sheet(frame: Texture2D) -> Texture2D:
 
 ## Binds each mapped card to preloaded idle, selected facings, walk and action arrays without loading or decoding textures again.
 ## HexCell calls before parenting a stationary figure; Board calls for a travelling overlay.
-## Each figure owns its grayscale material; all frames are enlarged 1.5x with their bottom edge anchored.
+## One uniform scale per appearance fits the visible idle height. All clips and both owners keep that scale.
 ## Transparent pixel edges and hover alpha are preserved.
 ## manifest.json supplies each appearance's eight directional walk counts and stand/action lengths.
 ## All six use seated/standing art and a foot-grounded nine-frame rise; Mole King takes Fireball from its alternate stand1 state.
@@ -204,14 +218,14 @@ func setup(identifier: int, moving: bool = false) -> void:
 	facing_frames = pack.facings
 	walk_cycles = pack.walk
 	walk_frames = walk_cycles["south"]
-	idle_frame = pack.idle
+	idle_frame = pack.visible_idle
+	animation_center_x = pack.animation_center_x
 	stand_frames = pack.stand
 	action_frames = pack.action
 	foot_levels = pack.feet
 	if key == "reed-archer": action_pose = action_frames.back()
-	ground_level = _frame_foot_level(idle_frame)
+	scale = Vector2.ONE * (BOARD_HEIGHT / float(idle_frame.get_height()))
 	_show_frame(facing_frames[0] if moving else idle_frame)
-	scale = Vector2.ONE * 2.0
 	z_index = 3
 	modulate.a = 1.0 if moving else IDLE_OPACITY
 	set_meta("unit_id", identifier)
@@ -228,7 +242,7 @@ func setup(identifier: int, moving: bool = false) -> void:
 func _frame_foot_level(frame: Texture2D) -> float:
 	return float(foot_levels[frame.get_instance_id()])
 
-## Displays a pose and translates its pixels vertically to the idle foot baseline before shader enlargement.
+## Convert the common world-space baseline and deployment lift to local pixels before aligning each pose.
 ## Stand-up/static poses ground each frame separately; walking/actions use their own first frame as the foot anchor.
 ## Expanded PixelLab animation canvases therefore retain authored motion without jumping from the smaller rotation canvas.
 ## All animation callers use this; deployment adds a temporary vertical lift without moving the figure's board anchor.
@@ -245,7 +259,8 @@ func _show_frame(frame: Texture2D, ground_frame: bool = true) -> void:
 	if not ground_frame:
 		if walking and not walk_frames.is_empty(): foot_frame = walk_frames[0]
 		elif not action_frames.is_empty(): foot_frame = action_frames[0]
-	offset = Vector2(0, ground_level - _frame_foot_level(foot_frame) + deploy_offset)
+	offset.x = 0.0 if frame == idle_frame else animation_center_x
+	offset.y = (BOARD_FEET + deploy_offset) / scale.y - _frame_foot_level(foot_frame)
 
 ## Pointer-facing and return-turn callers crossfade existing standing poses for 0.1s with their independent foot offsets aligned.
 ## Finish an ongoing blend before accepting the latest direction, avoiding abrupt retargets during fast pointer movement.
@@ -379,7 +394,7 @@ func _start_sitting(start_frame: int = -1) -> void:
 ## Logical inactivity blocks selection immediately, but the visible grey transition waits for all command phases, including sitting.
 ## After completion, saturation eases over 0.35s; reactivation smoothly restores color. Idle inactive units never track the pointer.
 ## Selection stand-up runs once at 10 fps before pointer facing, grounding every frame so leg extension lifts the head/body.
-## Deployment reapplies its standing frame's grounded offset every tick, even when the texture is unchanged, then reverses that same clip.
+## Deployment reapplies its world-space lift every tick, even when the texture is unchanged, then reverses that same clip.
 func _process(delta: float) -> void:
 	elapsed += delta
 	var unit := Match.get_unit(unit_id)

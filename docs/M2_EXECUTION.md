@@ -441,3 +441,24 @@ remains an in-place restoration of printed state.
 Focused coverage: `tests/rat_effects_test.tscn` now covers board Return state,
 ownership, real Soul synergy, repeat/off-board rejection, hero eligibility and
 Stun preservation/non-trigger cases. Run it only when explicitly requested.
+
+### Variable Cannon reach and pre-impact choices
+
+For a deferred command using a paid amount, EffectExecution._begin_activation_flow
+collects the bundle first. RuleNumber.evaluate reads cost_choice_1 for the
+unpaid endpoint preview. After selection, _commit_selected_bundle revalidates
+the entire bundle. The replay reads cost_1. For example, spending two projectiles
+gives base damage two and reach two even if a later Wound refunds ammunition.
+
+CombatResolver._apply_declare_cannon emits cannon_target per occupant with
+the parent declaration ID. RulesRunner.defer_reacted_attack waits for those
+linked reactions before Instant impact. CombatResolver._create_bash captures
+target_max_life for the Berserker. FrontierRecruits.guinea_pig_jester calls
+SynergyActions.double_counters through its verb and publishes each signed
+change via Action.change_counter in one boundary.
+
+### Entry control and Kindle
+
+CombatResolver movement, Match deployments and AdventurerRules effect deployment pass the prior region owner and origin into Match.refresh_after_entry. The ordinary gain_region event remains player-based. The separate enter_and_control event binds the exact entering UNIT and destination HEX. Jerboa Jester checks OwnRegion and projects EVENT_SUBJECT through HexOf for one automatic Bow.
+
+Phrase.add_sticker copies the Fire verb before attaching KINDLE. Action.fire passes it to CombatResolver.declare_fire. FireAttack and MatchSnapshot retain it until resolution. Only surviving contact calls SynergyActions.add_counter for the caster. RulesRunner.capture_event shares an execution-local recipient set for each Ember chain.

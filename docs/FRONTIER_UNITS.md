@@ -8,21 +8,20 @@ after the earlier roster, preserving old unit IDs and local save prefixes.
 | Card | Deployment / life | Rules |
 | --- | --- | --- |
 | Mole Shaman | Starting, 2H | Walk 2. [AS] Revive another friend while on the enemy geographical side. [AS] Sacrifice another deployed friend for one action at your next Start. |
-| Lemming Wizard | Intermediate, 3H | Fire 1/3. When another deployed friend gains any positive number of Embers, gain one Ember. Capture at most once each turn. |
-| Mole Alchemist | Intermediate, 2H | Fire 1/2. [AS] Sacrifice another deployed friend for Embers equal to its current life immediately before payment. |
-| Flying Squirrel Thief | Intermediate or Front, 1H | Fly 2. An adjacent deployed enemy hero gaining exactly +1 current and +1 maximum life grants one remaining deployment, then a friendly Revive choice. |
-| Rat Hunter | Front, 3H | Friend with Projectiles attacks: Walk 1 away from it. Adjacent units of either owner with Projectiles gain +1 Bow damage and range. |
-| Guinea Pig Berserker | Starting or Front, 4H | Gain one Soul when declaring Bash. Choose and spend positive X Souls to Walk up to X without AS, then gain +X/+X through enemy End. |
+| Lemming Wizard | Intermediate, 3H | Fire 1/3. When another deployed friend gains any positive number of Embers, gain one Ember. Each independent gain qualifies, with one response per Wizard in the same chain. |
+| Mole Alchemist | Intermediate, 2H | Instant Fire 1/2. [AS] Sacrifice another deployed friend for Embers equal to its current life immediately before payment. |
+| Flying Squirrel Thief | Intermediate or Front, 1H | [S]: Fly 2. An adjacent deployed enemy hero gaining exactly +1 current and +1 maximum life grants one remaining deployment, then a friendly Revive choice. |
+| Rat Hunter | Front, 3H | Friend with Projectiles attacks: Walk 2. Adjacent units of either owner with Projectiles gain +1 Bow damage and range. |
+| Guinea Pig Berserker | Starting or Front, 4H | Own Deploy grants +1 Soul. Own Bash grants +X Soul using the target maximum life at declaration. Choose and spend positive X Souls to Walk up to X without AS, then gain +X/+X through enemy End. |
 | Mara Merchant | Any region type, 1H | Shield 2 and +3 Control. May also deploy in enemy-controlled regions. |
-| Beaver Engineer | Starting or Front, 3H | Cannon 1/3. Spend two Souls from an adjacent deployed friend, then Disable one friendly hand card and one enemy hand card. Pays neither A nor S. |
-| Marmot Crossbowman | Starting or Intermediate, 1H | Spend one of its own Projectiles with the ordinary AS cost to use Bow 1/3. Own Deploy grants two Projectiles. Each own Hit adds one permanent Bow damage. |
-| Red Squirrel Paladin | Opponent-side Intermediate, 3H | [S] Bow 2/2. [S] Shield 2 to enemy hero: Shield 2 to a friend in Bash. |
-| Jerboa Pirate | Front, 2H | Free Walk 2 must select an enemy landing when a legal Bash is reachable. Other deployed friends gain +1 Walk range. |
+| Beaver Engineer | Starting or Front, 3H | Cannon 1/3. [] -1 counter from an adjacent unit of either owner, then Disable one friendly hand card and one enemy hand card. Pays neither A nor S. |
+| Marmot Crossbowman | Starting or Intermediate, 1H | Spend one of its own Projectiles with the ordinary AS cost to use Bow 1/3. Own Deploy grants two Projectiles. Each own Hit adds one permanent Bow damage and range. |
+| Red Squirrel Paladin | Opponent-side Intermediate, 3H | [S] Bow 2/2. [S] Shield 1 to enemy hero: Shield 2 to a friend in Bash. |
+| Jerboa Pirate | Front, 2H | [AS] Walk 3 must select an enemy landing when a legal Bash is reachable. Other deployed friends gain +1 Walk range. |
 
 Unlisted ordinary movement is the game's implicit Walk 1. The Paladin still
 needs ordinary regional control on the opposing side. Merchant's exception
-does not allow neutral or occupied hexes. A Hunter retreat has no AS cost and
-uses normal Walk legality. It increases distance from the event subject.
+does not allow neutral or occupied hexes. Hunter Walks up to two in any legal direction without paying AS.
 An attack here starts Bash or declares Bow, Fire or Cannon. Loaded means positive stored Projectiles at capture,
 so an attacker whose last Projectile was paid before declaration does not
 qualify. The Pirate's passive governs its Walk destination when using the
@@ -41,7 +40,7 @@ Each paid Berserker modifier grant stacks and expires independently at enemy End
 | Caller | Contract |
 | --- | --- |
 | `CardCatalogue.starter_army/all_units` | Appends `FrontierCatalogue.all_units` for both owners. `BoardCharacter.supports` reads the new sheet and portrait mappings. |
-| `RulesRunner.capture_event` | Captures the Wizard's first qualifying Ember occurrence before enqueueing it, so queued or recursive occurrences cannot reserve another. The per-unit ledger persists through Reset and snapshots. |
+| `RulesRunner.capture_event` | Shares a set of Wizard recipients within the current Ember chain. Each separate addition starts a new set. |
 | `CostPayment.commit` and `RulesRunner.command_available` | Record the selected Sacrifice donor's current life, using the shadow life balance for read-only availability. `RuleNumber.paid_amount` reads the frozen result after cost followups. |
 | `PhraseExecution`, `CombatResolver.can_move`, `DistanceSelector.resolve` | Resolve the Berserker's chosen X and check Walk range, routes, and the Pirate's compulsory Bash with the same landing rules in preview and execution. |
 | `Match.can_deploy` and `Match.expire_timed_grants` | Apply the Merchant's control exception and remove the Berserker's typed modifier grant after enemy End followups. |
@@ -62,12 +61,12 @@ Ordinary actions pay **[AS]**. **[S]** pays self-Stun without a player action.
 | Card | Deployment / life | Rules |
 | --- | --- | --- |
 | Beaver Bard | Intermediate or Front, 2H | Walk 2 and enemy-only Push 1/2. Friend Bashes from an adjacent hex → it gets +1 Shield and +1 Mshield. |
-| Chinchilla Druid | Intermediate or Front, 2H | Walk 2 and Mend 1/2. Every other wounded deployed friend has +1 live regional strength wherever it stands. |
-| Dormouse Bard | Intermediate, 1H | Walk 2. [S] Return an adjacent friend. Whenever another unit of either owner Returns within 2, optionally move one unit within 2 onto its vacant former hex. Both trigger distances are measured from the Bard. |
-| Guinea Pig Jester | Intermediate, 2H | Walk 2, Bow 1/2 and +1 Soul on own Deploy. This unit is attacked → Flee. |
-| Hedgehog Cleric | Starting, 3H | Implicit Walk 1. Give 1 Mshield to a friend at any distance. Friend with 1+ Mshield survives a physical attack → +3 current life and +1 Shield on it. |
-| Hedgehog Musketeer | Front, 2H | Walk 1 and +2 Projectiles on own Deploy. [AS] and one Projectile pays for Cannon 2/3. This unit wounds a friend → target gets +2 Shield and Flees. |
-| Lemming Monk | Intermediate, 1H | Walk 2. [] −1 Stun from an adjacent friend → +1 Stun on an enemy. While the deployed enemy hero has at least five Stun, the Monk supplies +1 action. |
+| Chinchilla Druid | Intermediate or Front, 2H | [S]: Walk 2 and Mend 1/2. Every other wounded deployed friend has +2 live regional strength wherever it stands. |
+| Dormouse Bard | Intermediate, 1H | Walk 2. [S]: Return an adjacent friend. Another unit Returns: you may move a friend to the returned unit's former hex. |
+| Guinea Pig Jester | Intermediate, 2H | Walk 2 and +1 Soul on own Deploy. [] -1 Soul: Double all counters on another deployed unit. This unit is attacked → Flee. |
+| Hedgehog Cleric | Starting, 3H | Implicit Walk 1. Give 1 Mshield to a friend at any distance. Friend with 1+ Mshield survives a physical attack → +2 Shield on it. |
+| Hedgehog Musketeer | Front, 2H | Walk 1 and +2 Projectiles on own Deploy. [AS] and one Projectile pays for Cannon 2/3. This unit uses Cannon → each friend on its line gets +2 Shield and Flees. |
+| Lemming Monk | Intermediate, 1H | Walk 2. [S] -1 Stun from an adjacent friend → +1 Stun on an enemy. While the deployed enemy hero has at least five Stun, the Monk supplies +1 action. |
 | Mara Witch | Intermediate, 1H | Walk 1 and Fire 1/3. [S] Disable a friendly hand card to give 2 Ember to a deployed friend within 2, including SELF. |
 | Otter Blacksmith | Intermediate, 3H | Walk 1 and self Shield 2. −1 Shield → +2 Projectiles on an adjacent friend. |
 
@@ -81,18 +80,18 @@ Ordinary actions pay **[AS]**. **[S]** pays self-Stun without a player action.
 - Beaver Bard reads the Bash attacker's recorded departure hex, including a
   Bash started by forced movement. A unit deployed into Bash has no departure
   hex. Each qualifying declaration can grant both counters.
-- Dormouse Bard can relocate allies, enemies or itself. A temple cannot move. The
+- Dormouse Bard can relocate any deployed friend including itself. Temples cannot move. The
   Return hex must be vacant at capture and commit, including after Summoner
-  replacements. The trigger has no turn cap. The move uses the Bard's radius
-  and a fixed destination rather than the chosen unit's printed movement.
+  replacements. Neither the Return nor the relocation has a distance limit.
+  Each relocation is optional and uses the captured destination.
 - Jester checks the original Bow/Fire victim, any affected Cannon line hex,
   or the exact Bash defender. Flee 2 follows a free Walk path into a vacant
   destination. The trigger pays neither Soul nor activity and can repeat.
   An Instant attack waits for the captured Flee to finish. Cannon still hits current line
   occupants and can hit the Jester again if it ends on the line.
 - Cleric checks the surviving friend's stored Mshield after Bow, Gore or Bash
-  contact. The friend gains up to three current life, capped by its maximum,
-  and still gets +1 Shield at full life. A Musketeer grants Shield before
+  contact. The friend gains +2 Shield without healing. Musketeer captures
+  each friend on its Cannon line at declaration and grants +2 Shield before
   asking for Flee. If no escape is legal, the Shield still lands.
 - Monk transfers a raw counter. It changes neither unit's activity directly.
   Its action allowance is live and uses the existing spending ledger. Mara's
@@ -112,10 +111,10 @@ Ordinary actions pay **[AS]**. **[S]** pays self-Stun without a player action.
 | `Player.actions_remaining` → `SynergyRules.player_action_bonus` | Derive Monk's action from its enemy hero's stored Stun without minting tokens on repeated reads. |
 | `Verbs.relocate/flee` → `RuleBinding.Field.SOURCE` | Preserve the effect's source separately from its chosen moving subject. |
 
-For example, if a friendly troop Returns from two hexes west of Dormouse Bard,
-an enemy two hexes east is an eligible replacement. The enemy is moved across
-the four-hex gap. Jerboa King can observe this as **is moved** if that enemy is
-its friend. A Jester's own Flee 2 counts as **moves**.
+For example, an enemy Returns across the board. The Bard may move a distant
+friend to that vacant hex. Jerboa King observes this as **is moved**.
+A Jester's own Flee 2 counts as **moves**.
+
 
 Focused regressions live in `tests/frontier_units_test.tscn`. The roster sweep
 in `tests/full_roster_test.tscn` checks 106 cards per owner, their stable IDs and

@@ -7,15 +7,17 @@ static func reset_on_death() -> Effect:
 	var death := Effect.EventPhrase.observe(&"die", Selectors.Self.new(), QuerySelector.new(TargetRef.Kind.HEX), TargetRef.Kind.UNIT, TargetRef.Kind.HEX)
 	return Effect.on_event(death, Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.reset_unit(), QuerySelector.new()))
 
-## Rat Musketeer observes any enemy death; the shared Revive legality limits its chosen recipient to a different friendly defeated non-hero.
+## Rat Musketeer observes enemy deaths within two. The shared Revive legality limits its chosen recipient to a different friendly defeated non-hero.
 static func recover_on_enemy_death() -> Effect:
 	var enemy := QuerySelector.new()
 	enemy.relative_owner = Enum.OPP
 	var dead := QuerySelector.new()
 	dead.relative_owner = Enum.YOU
 	dead.state = Enum.t_state.DEFEATED
-	var death := Effect.EventPhrase.observe(&"die", enemy, QuerySelector.new(TargetRef.Kind.HEX), TargetRef.Kind.UNIT, TargetRef.Kind.HEX)
-	return Effect.on_event(death, Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.revive(), dead))
+	var death := Effect.EventPhrase.observe(&"die", enemy, DistanceSelector.within(2), TargetRef.Kind.UNIT, TargetRef.Kind.HEX)
+	var effect := Effect.on_event(death, Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.revive(), dead))
+	effect.rule_text = "An enemy dies within 2: Revive a friend."
+	return effect
 
 ## Rat Thief's Wound event freezes the victim identity; effect properties offer actions, triggers, states, auras and printed passives as individual choices.
 static func copy_on_wound() -> Effect:

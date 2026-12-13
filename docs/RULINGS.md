@@ -264,7 +264,7 @@ Merchant P/F grants belong to the recipient's next successful Fire declaration,
 combine on that Fire, persist through End, and clear on use, Reset or hand entry. Failed
 declarations preserve them. Alchemist earns one Soul per positive friendly
 deployed Ember addition, not per Ember; enemy/zero/removal cases do not trigger.
-Jester captures one actual newly enemy-owned transition for its current region;
+Jester captures only a control gain caused by an enemy entering its current region.
 repeated refresh and unrelated regions do not trigger. Scout's action bonus is
 geographical and uses the spent-action ledger. See
 [ADVENTURER_UNITS.md](ADVENTURER_UNITS.md) for full definitions and caller maps.
@@ -272,14 +272,14 @@ geographical and uses the spent-action ledger. See
 ## FK-11 — Crowned hero support and sacrifice range
 
 Grey Squirrel King's Supply creates one Projectile on an adjacent friend of any
-unit type without granting an attack. Its +1 physical aura reads current ammunition
+unit type without granting an attack. Its +1 physical aura reads ammunition on any deployed friend including itself
 and disappears when the final Projectile is spent. Friends include heroes/temples.
 Jerboa King's Push accepts either owner and follows normal displacement legality. Its
 support grants the exact friend +2/+0 through enemy End when another unit moves it by Push, Pull, relocation or ordered Flee. Repeated shifts refresh the same source/recipient grant. Own-turn awards survive own End and expire after the next enemy End followups; enemy-turn awards expire after that enemy End. Grants survive source departure and persist as typed recipient-bound timed contributions.
 Marmot Queen's free sacrifice reward reads the friendly victim's captured departure
 hex within two, excludes SELF, and does not trigger on ordinary Die. Shield/Mshield
 are consumed temporary counters. Her healing excludes SELF; her wounded-source
-aura applies to adjacent friends of every unit type and ends at full life or source
+aura applies to all deployed friends including the Queen of every unit type and ends at full life or source
 departure. See [HERO_UNITS.md](HERO_UNITS.md) for full card texts and callers.
 
 ## FK-12 — Global Guardian thresholds
@@ -344,15 +344,13 @@ origin, restoration merges using ordinary same-hex damage/Pierce rules.
 
 ## FK-14 — Frontier trigger, movement and deployment interactions
 
-- Reserve Lemming Wizard's turn at capture. Only a positive Ember award on a
-  different friendly deployed unit qualifies.
+- Lemming Wizard gains once per independent positive Ember addition on another friend. Each Wizard responds once per chain to prevent recursion.
 - Mole Alchemist reads the actual life immediately before the paid Sacrifice.
   Flying Squirrel Thief reads the captured +1/+1 change and grants deployment
   before resolving Revive, even if no card can be revived.
 - Rat Hunter checks positive stored Projectiles on the friendly actor when
-  they start Bash or declare Bow, Fire or Cannon. Its one-step retreat must
-  increase distance from that actor.
-- Guinea Pig Berserker earns Soul on its own Bash declaration and retains the
+  they Charge or declare Bow, Fire or Cannon. Hunter can Walk up to two in any legal direction.
+- Guinea Pig Berserker earns one Soul on Deploy and the defender maximum life in Souls on Bash declaration and retains the
   paid X through the Walk and modifier grant. The latter expires at enemy End.
 - Mara Merchant allows enemy control, never neutral control. Red Squirrel
   Paladin pays self-Stun and Shield on the opposing deployed hero before
@@ -371,11 +369,11 @@ See [Frontier units](FRONTIER_UNITS.md) for the caller map and card examples.
   observes a position change imposed by another unit. The same movement
   publishes one of these occurrences. A direct self-relocation is separate.
 - A Dormouse Bard relocation reads the recorded Return hex and needs that
-  hex to be vacant. Its mover may belong to either player. Both ranges are
-  measured from the Bard. The trigger can happen multiple times per turn.
+  hex to be vacant. The mover must be a mobile friend, including the Bard.
+  Both selections are global. The trigger can happen multiple times per turn.
 - Beaver Bard reads the recorded origin of each friendly Bash declaration.
   Hedgehog Cleric reads surviving life and positive Mshield after physical
-  contact, then gives up to three current life and one Shield.
+  contact, then gives two Shield without healing.
 - Guinea Pig Jester Flees before Instant impact without payment. Cannon uses
   the whole captured line. Bow/Fire keep their original victim and hex. The
   Musketeer's Shield lands before Flee and survives a failed movement choice.
@@ -384,3 +382,47 @@ See [Frontier units](FRONTIER_UNITS.md) for the caller map and card examples.
   with self-Stun before the Ember choice and can load its own next Fire.
 
 See [Frontier timing and choices](FRONTIER_UNITS.md#timing-and-choices).
+
+## FK-16 - Opening formation and initiative
+
+Resolve placement simultaneously before the first Start. Printed region and side
+restrictions still apply. The Front is initially neutral. Enemy-side-only cards
+need permission to enter enemy control. Reject overlapping plans, including
+across owners. Calculate control after all six cards enter play. The chosen
+hero is locked. The first Start still fires and can trigger ordinary abilities.
+Compare the smallest absolute axial x for each side, even for an infiltrator.
+An equal result uses a coin toss shared by the two seats.
+
+## FK-17 - Red Squirrel King and printed costs
+
+Red Squirrel King's Fire costs [S]. It requires an active King, leaves him
+inactive with one additional Stun and preserves the player's action balance.
+Only his own Fire declaration triggers his free Mend. His default Walk costs
+[AS]. Printing [AS] on other standard commands changes no payment or timing.
+
+## FK-18 - Counter payments and reach
+
+An empty bracket pair [] means no action or self-Stun payment. Pay the
+printed negative counter amount once. Engineer can pay from either side
+at distance one. Witch pays one friendly Ember and Chinchilla Alchemist
+pays one own Soul. Rogue theft spends an action only and its Walk spends
+self-Stun only. Mole King throws Bomb 3 at range 3.
+
+## FK-19 - Target, Hit and Wound rewards
+
+Hedgehog Musketeer targets every friend on its declared Cannon line once.
+Each receives +2 Shield and Flees before impact. An arrival after declaration
+can take damage without gaining that reward. Grey Squirrel Warrior counts
+each friendly Hit even when damage is zero. Grey Squirrel Musketeer counts
+only its own Wounds, one projectile per wounded unit of either side.
+
+Jester doubles signed stored counters, including Stun and temporary protection,
+on one other deployed unit of either owner. Flags, printed stats, live bonuses
+and timed effects stay unchanged. Naturalist can Reset itself or either side
+within two. Wizard sees any successful Reset.
+
+## FK-20 - Entry, declaration and survival
+
+Jerboa Jester watches entry from outside its region that immediately gives the entrant's player control. Walk, Fly, forced movement and deployment qualify. A change to life alone, movement within the region or entry under existing control cannot trigger it. The delayed 3P Bow follows ordinary original-victim rules and gives no choice of another enemy.
+
+Jerboa Pyromancer watches each own Fire declaration, even on an empty hex. Kindle checks surviving contact at resolution and awards the deployed Fire user one Ember. The two timings are independent. Wild Chinchilla may decline its replacement. Wild Mouse pays a future action to the opponent each time it borrows Souls, with no action or Stun cost and no printed turn cap.

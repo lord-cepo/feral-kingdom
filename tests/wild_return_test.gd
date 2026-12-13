@@ -93,11 +93,10 @@ func test_marmot() -> void:
 	var distant := plain(1, 4)
 	counter(friend, &"physical").value = 3
 	check(Match.rules_runner.submit(marmot.effects[1], TargetRef.unit(marmot.iun)), "Marmot submits Return")
-	check(choose(TargetRef.unit(marmot.iun)), "Marmot pays one activity")
 	check(not choose(TargetRef.unit(marmot.iun)) and not choose(TargetRef.unit(enemy.iun)) and not choose(TargetRef.unit(distant.iun)), "Marmot excludes self/enemy/distant identities")
 	check(choose(TargetRef.unit(friend.iun)), "Marmot selects adjacent friend")
 	check(friend.t_state == Enum.t_state.UNDEPLOYED and counter(friend, &"physical").value == 0, "Marmot Return clears the friend's acquired counter")
-	check(counter(marmot, &"stun").value == 1 and Match.players[1].actions_remaining == 9, "Marmot pays exactly one Stun/action")
+	check(marmot.active and marmot._counter_value(UnitInfo.MSHIELD_COUNTER) == 2 and Match.players[1].actions_remaining == 10, "Return alone pays for two Mshield")
 
 ## Jerboa's defensive declaration returns only the enemy attacker, cancels Bash and emits no Flee; outgoing Bash never qualifies.
 func test_jerboa() -> void:
@@ -143,6 +142,7 @@ func test_chinchilla() -> void:
 	var actions := Match.players[1].actions_remaining
 	var deployments := Match.players[1].deployments_remaining
 	Match.defeat(TargetRef.unit(chinchilla.iun), 2)
+	Match.rules_runner.active.confirm(true)
 	check(not choose(TargetRef.unit(enemy.iun)), "Chinchilla cannot replace an enemy")
 	check(choose(TargetRef.unit(friend.iun)), "Chinchilla chooses one deployed friend after death")
 	check(chinchilla.t_state == Enum.t_state.DEPLOYED and chinchilla.ihx == 4 and chinchilla.actual_life == chinchilla.max_life, "Chinchilla recovers at full health on former friendly hex despite Front/enemy side")
@@ -156,7 +156,7 @@ func test_chinchilla() -> void:
 	Action.disable(TargetRef.unit(friend.iun), TargetRef.unit(chinchilla.iun))
 	check(chinchilla.t_state == Enum.t_state.DEFEATED and friend.t_state == Enum.t_state.DEPLOYED and not Match.rules_runner.busy(), "Disable does not trigger Chinchilla death replacement")
 
-## Lemming's actual legal opposite-side deployment retains its ordinary Stun plus three ETB counters, and other Deploys never add more.
+## Lemming enters with normal Stun, uses Instant Fire and can draw Embers from a separate friend.
 func test_lemming() -> void:
 	fixture()
 	var anchor := plain(1, 0)
@@ -167,14 +167,19 @@ func test_lemming() -> void:
 	Match.map[1].side = Enum.side.P2
 	var lemming := add(CardCatalogue.wild_lemming(1), -1)
 	check(Match.deploy(lemming.iun, 1), "Lemming deploys in controlled opposing Intermediate")
-	check(counter(lemming, &"stun").value == 4 and not lemming.active, "Lemming has four total deployment Stun")
+	check(counter(lemming, &"stun").value == 1 and not lemming.active, "Lemming has only normal deployment Stun")
 	Match.action_event.emit(EffectEvent.new(&"deploy", TargetRef.unit(anchor.iun), TargetRef.hex(0)))
-	check(counter(lemming, &"stun").value == 4, "Another card's Deploy does not add Stun to Lemming")
+	check(counter(lemming, &"stun").value == 1, "Another card's Deploy does not add Stun to Lemming")
 	fixture()
 	lemming = add(CardCatalogue.wild_lemming(1), 0)
 	var enemy := plain(2, 5)
 	var friend := plain(1, 1)
 	enemy.actual_life = 1
+	friend._change_action_counter(UnitInfo.EMBER_COUNTER, 3)
+	var own := TargetRef.unit(lemming.iun)
+	check(Match.rules_runner.submit(lemming.effects[1], own) and choose(own) and choose(TargetRef.property(TargetRef.unit(friend.iun), UnitInfo.EMBER_COUNTER)), "Lemming chooses friendly Ember")
+	check(Match.rules_runner.active.current.choose_amount(2) and lemming._counter_value(UnitInfo.EMBER_COUNTER) == 2 and friend._counter_value(UnitInfo.EMBER_COUNTER) == 1, "Transfer uses paid X")
+	lemming.active = true
 	check(Match.rules_runner.submit(lemming.effects[0], TargetRef.unit(lemming.iun)) and choose(TargetRef.unit(lemming.iun)), "Recovered Lemming pays normal activity for Instant Fire")
 	check(not choose(TargetRef.hex(friend.ihx)) and not choose(TargetRef.hex(3)), "Lemming Fire targets enemy units rather than friendly or empty hexes")
 	check(choose(TargetRef.hex(enemy.ihx)) and enemy.t_state == Enum.t_state.DEFEATED and Match.pending_attacks.is_empty(), "Lemming's unlimited Fire 1 resolves instantly against a distant enemy")
@@ -190,8 +195,8 @@ func test_porcupine_harvest() -> void:
 	counter(friend, &"temp_physical").value = 4
 	counter(friend, &"magical").value = -2
 	counter(enemy, &"physical").value = 5
-	check(Match.rules_runner.command_available(porcupine.effects[1], TargetRef.unit(porcupine.iun)), "Dependent harvest is available through normal read-only query")
-	check(Match.rules_runner.submit(porcupine.effects[1], TargetRef.unit(porcupine.iun)), "Porcupine submits harvest")
+	check(Match.rules_runner.command_available(porcupine.effects[0], TargetRef.unit(porcupine.iun)), "Dependent harvest is available through normal read-only query")
+	check(Match.rules_runner.submit(porcupine.effects[0], TargetRef.unit(porcupine.iun)), "Porcupine submits harvest")
 	check(not choose(TargetRef.unit(enemy.iun)) and not choose(TargetRef.unit(reserve.iun)) and choose(TargetRef.unit(friend.iun)), "Harvest chooses any-distance deployed friend, excluding enemy and hand")
 	check(not choose(TargetRef.property(TargetRef.unit(friend.iun), &"magical")) and not choose(TargetRef.property(TargetRef.unit(friend.iun), &"wild")), "Harvest excludes negative counters and flags")
 	check(choose(TargetRef.property(TargetRef.unit(friend.iun), &"temp_physical")), "Harvest selects exact counter kind")
@@ -210,10 +215,10 @@ func test_porcupine_stun() -> void:
 	counter(porcupine, &"Soul").value = 4
 	counter(enemy, &"temp_magical").value = 2
 	var controller := preload("res://scripts/ui/local_match_controller.gd").new()
-	check(controller._stun_target_error(porcupine.effects[2], porcupine.iun).is_empty(), "HUD Stun preflight binds unpaid X without blocking the valid command")
+	check(controller._stun_target_error(porcupine.effects[1], porcupine.iun).is_empty(), "HUD Stun preflight binds unpaid X without blocking the valid command")
 	controller.free()
-	check(Match.rules_runner.command_available(porcupine.effects[2], TargetRef.unit(porcupine.iun)), "Variable Soul-to-Stun is available before X has been selected")
-	check(Match.rules_runner.submit(porcupine.effects[2], TargetRef.unit(porcupine.iun)), "Porcupine submits Soul-to-Stun")
+	check(Match.rules_runner.command_available(porcupine.effects[1], TargetRef.unit(porcupine.iun)), "Variable Soul-to-Stun is available before X has been selected")
+	check(Match.rules_runner.submit(porcupine.effects[1], TargetRef.unit(porcupine.iun)), "Porcupine submits Soul-to-Stun")
 	check(choose(TargetRef.property(TargetRef.unit(porcupine.iun), &"Soul")) and amount(3), "Soul payment asks positive X")
 	check(choose(TargetRef.unit(porcupine.iun)), "Soul-to-Stun collects standard activity")
 	check(not choose(TargetRef.unit(friend.iun)) and choose(TargetRef.unit(enemy.iun)), "Soul-to-Stun chooses enemy rather than friendly unit")
@@ -226,7 +231,7 @@ func test_numeric_cancellation_and_revalidation() -> void:
 	var porcupine := add(CardCatalogue.wild_porcupine(1), 0)
 	var friend := plain(1, 1)
 	counter(friend, &"stun").value = 3
-	var effect := porcupine.effects[1]
+	var effect := porcupine.effects[0]
 	Match.rules_runner.submit(effect, TargetRef.unit(porcupine.iun))
 	choose(TargetRef.unit(friend.iun))
 	choose(TargetRef.property(TargetRef.unit(friend.iun), &"stun"))
@@ -252,7 +257,7 @@ func test_independent_amount_bindings() -> void:
 	var friend_b := plain(1, 4)
 	counter(friend_a, &"stun").value = 4
 	counter(friend_b, &"temp_magical").value = 5
-	var shared := first.effects[1]
+	var shared := first.effects[0]
 	var run_a := shared.eval(TargetRef.unit(first.iun))
 	check(run_a.current.choose(TargetRef.unit(friend_a.iun)), "First shared activation chooses its own host")
 	check(run_a.current.choose(TargetRef.property(TargetRef.unit(friend_a.iun), &"stun")), "First activation retains its counter identity")
@@ -275,7 +280,7 @@ func test_paid_amount_survives_followups() -> void:
 		Selectors.Literal.new(TargetRef.Kind.PROPERTY, [property]), TargetRef.Kind.UNIT, TargetRef.Kind.PROPERTY)
 	porcupine.trigger_effects.append(Effect.on_event(removal, Effect.ConsequencePhrase.new(Selectors.Self.new(),
 		Verbs.change_counter(5), Selectors.PropertyOf.new(Selectors.Self.new(), &"Soul"), Effect.Phrase.TargetMode.ALL)))
-	Match.rules_runner.submit(porcupine.effects[1], TargetRef.unit(porcupine.iun))
+	Match.rules_runner.submit(porcupine.effects[0], TargetRef.unit(porcupine.iun))
 	choose(TargetRef.unit(friend.iun))
 	choose(property)
 	amount(2)
@@ -355,10 +360,10 @@ func test_name_groups_and_wording() -> void:
 	check(EffectText._modifiers(1, 2) == "+1/[color=#c084fc]+2[/color]", "Printed physical/magic pair uses normal/purple colors")
 	check(not EffectText._action_grant(&"bow", [1, 1]).contains("#ef70df"), "Printed upgrade grant has no applied-value magenta")
 	check(EffectText.action_value(2, 1).contains("#ef70df") and not EffectText.action_value(1, 1).contains("#ef70df"), "Only actual changed action values receive magenta")
-	check(EffectText._condition(Condition.Bashing.new(), "this unit", unit).contains("is [img"), "Bashing condition uses the Bash icon")
+	check(EffectText._condition(Condition.Bashing.new(), "this unit", unit).contains("is Bashing"), "Bashing covers either participant")
 	check(not EffectText._query(WoodlandRules.friends(), unit).contains("deployed"), "Friendly target wording omits implicit deployed scope")
 	check(RuleGuide.decorate("friendly unit").contains("guide:friendly") and RuleGuide.description("friendly").contains("deployed"), "Friendly hover restores the precise zone explanation")
-	check(EffectText._anchor(Selectors.Anchor.EVENT_SUBJECT) == "it" and EffectText._anchor(Selectors.Anchor.EVENT_TARGET) == "target", "Short pronouns preserve event subject/object identity")
+	check(EffectText._anchor(Selectors.Anchor.EVENT_SUBJECT) == "it" and EffectText._anchor(Selectors.Anchor.EVENT_TARGET) == "that unit", "Short pronouns preserve event subject/object identity")
 	check(not EffectText._condition(Condition.BashingEnemy.new(), "this unit", unit).contains("enemy"), "Bash condition omits the implicit enemy qualifier")
 	check(EffectText.describe_effect(WoodlandRules.bomb_and_flee(), unit).contains("Flee") and not EffectText.describe_effect(WoodlandRules.bomb_and_flee(), unit).contains("using this unit"), "Flee rules text leaves movement explanation in the glossary")
 	check(EffectText.describe_effect(WoodlandRules.grow_with_friends(), unit).contains("at least one is positive"), "Explorer's compact life event preserves positivity qualification")

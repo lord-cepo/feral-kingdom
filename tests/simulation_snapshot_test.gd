@@ -16,11 +16,12 @@ func _ready() -> void:
 
 ## Checks that a checkpoint isolates mutable records and that the same decision
 ## suffix reconstructs a pending opponent-owned trigger on each branch.
+## Use legacy setup because this two-card fixture explicitly tests hero deployments.
 func _run() -> void:
 	var first := CardCatalogue.squirrel_king(1)
 	var second := CardCatalogue.mole_artificer(2)
 	var army: Array[UnitInfo] = [first, second]
-	if not _check(harness.start(army, 1, 8), "Start the headless fixture"):
+	if not _check(harness.start(army, 1, 8, 1, true), "Start the headless fixture"):
 		_finish()
 		return
 	var opening := harness.decision()

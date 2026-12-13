@@ -53,35 +53,32 @@ static func bomb_and_flee() -> Effect:
 	var enemy := QuerySelector.new()
 	enemy.relative_owner = Enum.OPP
 	var event := Effect.EventPhrase.observe(&"bash", enemy, Selectors.Self.new(), TargetRef.Kind.UNIT, TargetRef.Kind.UNIT, &"target")
-	return Effect.on_event(event, Effect.ConsequenceSequence.new([
+	var response := Effect.on_event(event, Effect.ConsequenceSequence.new([
 		Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.bomb_throw(2, 0), Selectors.HexOf.new(Selectors.Self.new()), Effect.Phrase.TargetMode.ALL),
 		Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.flee(), Selectors.FleeDestinations.new())]))
+	response.rule_text = "This unit Endures: place a 2 Bomb on this unit's hex, then this unit Flees."
+	return response
 
 ## Sorcerer pays current/max life plus activity, then grants permanent Bow damage/range counters to one chosen friend.
 static func sorcerer_upgrade() -> Effect:
 	return Effect.new(life_cost(1, 1), null, Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.upgrade_bow(1, 1), friends()))
 
-## Wild Mouse's C pays one extra action on the captured opponent's next turn and receives two Soul without self-Stun.
+## Wild Mouse spends neither an action nor Stun. It pays one extra action on the captured opponent's next turn and receives two Soul without self-Stun.
 static func borrow_souls() -> Effect:
 	var enemy := QuerySelector.new(TargetRef.Kind.PLAYER)
 	enemy.relative_owner = Enum.OPP
 	var cost := Effect.CostPhrase.new(Selectors.Self.new(), Verbs.pay_next_turn_action(), enemy)
-	return Effect.new(cost, null, Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.change_counter(2),
-		Selectors.PropertyOf.new(Selectors.Self.new(), &"Soul"), Effect.Phrase.TargetMode.ALL))
+	return SynergyRules.command(SynergyRules.phrase(Verbs.change_counter(2),
+		Selectors.PropertyOf.new(Selectors.Self.new(), &"Soul"), true), 0, false, cost)
 
 ## Soul-spending AC collects one Soul plus activity atomically; both Upgrade and Reset reuse this payment definition shape.
 static func soul_cost() -> Effect.CostBundle:
 	return Effect.CostBundle.new([Collection.action_cost(), Effect.CostPhrase.new(Selectors.Self.new(),
 		Verbs.decrement(1), Selectors.PropertyOf.new(Selectors.Self.new(), &"Soul"))])
 
-## Upgrade first chooses a friend, then one numeric ability on that exact unit through a completed-result PROPERTY projection.
+## Wild Mouse selects a friendly ability within one and raises both supported values.
 static func soul_upgrade() -> Effect:
-	var targets := Selectors.UpgradeUnits.new()
-	targets.relative_owner = Enum.YOU
-	return Effect.new(soul_cost(), null, Effect.ConsequenceSequence.new([
-		Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.choose_upgrade_unit(), targets),
-		Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.upgrade_ability(1, 0),
-			Selectors.UpgradeOptions.new(Selectors.Completed.new(&"step_0", &"targets", TargetRef.Kind.UNIT)))]))
+	return SynergyRules.upgrade(1, 1, 1)
 
 ## Wild Mouse may spend one Soul plus activity to Reset any existing unit using the shared unrestricted Reset action.
 static func soul_reset() -> Effect:
@@ -109,4 +106,6 @@ static func retaliate_on_bash() -> Effect:
 	var stun := Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.stun(1, 0), attacker, Effect.Phrase.TargetMode.ALL)
 	var physical := Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.change_counter(1),
 		Selectors.PropertyOf.new(Selectors.Self.new(), UnitInfo.PHYSICAL_COUNTER), Effect.Phrase.TargetMode.ALL)
-	return Effect.on_event(entered, Effect.ConsequenceSequence.new([stun, physical]))
+	var effect := Effect.on_event(entered, Effect.ConsequenceSequence.new([stun, physical]))
+	effect.rule_text = "This unit Endures: 1 Stun to the attacker, then this unit gains +1/+0."
+	return effect

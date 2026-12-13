@@ -95,7 +95,7 @@ func _ready() -> void:
 func _check_required_hero() -> void:
 	var hero := CardCatalogue.squirrel_king(1)
 	var ally := CardCatalogue.reed_archer(1)
-	var reserve := CardCatalogue.reed_archer(1)
+	var reserve := CardCatalogue.walnut_crab(1)
 	var rival := CardCatalogue.squirrel_king(2)
 	var army: Array[UnitInfo] = [hero, ally, reserve, rival]
 	check(Match.start_local_match(army, 2, 3), "The hero redeployment fixture starts")

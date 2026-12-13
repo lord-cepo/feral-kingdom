@@ -59,7 +59,7 @@ func test_beaver_bard() -> void:
 	check(CombatResolver.move_unit(TargetRef.unit(second.iun), TargetRef.hex(5), 1, false) \
 		and second._counter_value(UnitInfo.SHIELD_COUNTER) == 1, "A second qualifying Bash can trigger in the same turn")
 
-## Bard's hover and legal target picker agree on distance, enemy ownership and straight-line alignment.
+## Bard's trigger shows both protection icons. Its hover and legal target picker agree on distance, enemy ownership and straight-line alignment.
 func test_beaver_bard_push() -> void:
 	fixture()
 	var bard := add(FrontierRecruits.beaver_bard(1), 0)
@@ -69,12 +69,14 @@ func test_beaver_bard_push() -> void:
 	var off_axis := plain(2, 4)
 	var friend := plain(1, 5)
 	var hover := EffectText.describe_effect(bard.effects[1], bard)
-	check(hover == "1" + GameIcons.bb(&"push", bard.player) + "2", "Bard hover displays only compact Push 1/2")
+	var rally := EffectText.describe_effect(bard.trigger_effects[0], bard)
+	check(rally.contains(GameIcons.action_path(&"shield")) and rally.contains(GameIcons.action_path(&"mshield")), "Rally uses both icons")
+	check(hover == "[lb]AS[rb]: 1" + GameIcons.bb(&"push", bard.player) + "2", "Bard hover displays only compact Push 1/2")
 	check(play(bard, 1) and choose(TargetRef.unit(bard.iun)) and not choose(TargetRef.unit(off_axis.iun)) \
 		and not choose(TargetRef.unit(friend.iun)), "Push excludes in-range off-axis enemies and aligned friends")
 	check(choose(TargetRef.unit(aligned.iun)) and aligned.ihx == 3, "Push moves an aligned enemy at range two one hex farther away")
 
-## Druid Mends within two while its control aura still excludes itself, enemies and full-life allies across regions.
+## Druid walks for S and Mends within two while its control aura still excludes itself, enemies and full-life allies across regions.
 func test_chinchilla_druid() -> void:
 	fixture()
 	var druid := add(FrontierRecruits.chinchilla_druid(1), 0)
@@ -83,17 +85,21 @@ func test_chinchilla_druid() -> void:
 	var enemy := plain(2, 1, 3)
 	Match.map[5].region_count = 1
 	for unit in [druid, nearby, distant, enemy]: unit.actual_life -= 1
-	check(ControlResolver.strength(Match.map[5], 1) == 3.0, "Distant wounded friend contributes +1 in its own region")
+	check(ControlResolver.strength(Match.map[5], 1) == 4.0, "Distant wounded friend contributes +2 in its own region")
 	check(ControlResolver.live_strength(druid.iun) == 0 and ControlResolver.live_strength(enemy.iun) == 0,
 		"Druid excludes self and enemies")
 	check(play(druid, 1) and choose(TargetRef.unit(druid.iun)) and not choose(TargetRef.unit(distant.iun)) \
 		and not choose(TargetRef.unit(enemy.iun)) and choose(TargetRef.unit(nearby.iun)), "Mend reaches a wounded friend at distance two")
 	check(nearby.actual_life == nearby.max_life and ControlResolver.live_strength(nearby.iun) == 0,
 		"Full healing removes the live control bonus")
+	druid.active = true
+	var remaining: int = Match.players[1].actions_remaining
+	check(play(druid, 0) and choose(TargetRef.unit(druid.iun)) and choose(TargetRef.hex(1)), "Druid can Walk into an opposing unit")
+	check(not druid.active and Match.players[1].actions_remaining == remaining, "Druid Walk spends S only")
 	druid.enter_hand()
 	check(ControlResolver.live_strength(distant.iun) == 0, "Druid leaving play removes its global bonus")
 
-## The adjacent Return pays S only; the separate relocation retains both two-hex ranges and repeatability.
+## Return pays S only. Remote Returns offer optional friendly relocation to the captured vacancy.
 func test_dormouse_bard() -> void:
 	fixture()
 	var bard := add(FrontierRecruits.dormouse_bard(1), 0)
@@ -104,26 +110,44 @@ func test_dormouse_bard() -> void:
 	var distant := plain(1, 4)
 	var own := TargetRef.unit(bard.iun)
 	Action.return_to_hand(own, TargetRef.unit(distant.iun))
-	check(Match.rules_runner.active == null, "Out-of-range Return opens no Bard trigger")
+	check(Match.rules_runner.active != null, "Distant Return offers a choice")
+	if Match.rules_runner.active != null: Match.rules_runner.active.confirm(false)
+	check(bard.ihx == 0 and Match.occupants(4).is_empty(), "Declining relocation preserves the vacant hex")
+	var far_mover := plain(1, 5)
 	var tokens: int = Match.players[1].actions_remaining
 	check(play(bard, 1) and choose(own) and not choose(TargetRef.unit(opponent.iun)) \
 		and not choose(TargetRef.unit(second_friend.iun)) and choose(TargetRef.unit(friend.iun)),
-		"Printed Return accepts an adjacent friend and excludes the enemy and distance-two friend")
+		"Printed Return accepts an adjacent friend and excludes the enemy and distant friend")
 	if Match.rules_runner.active != null: Match.rules_runner.active.confirm(true)
-	check(choose(TargetRef.unit(opponent.iun)) and opponent.ihx == 1, "Bard can move an opponent from range two onto the recorded hex")
+	check(not choose(TargetRef.unit(opponent.iun)) and opponent.ihx == 2, "Bard excludes opposing movers")
+	check(choose(TargetRef.unit(far_mover.iun)) and far_mover.ihx == 1, "A distant friend moves to the returned unit's former hex")
 	check(Match.players[1].actions_remaining == tokens and bard._counter_value(UnitInfo.STUN_COUNTER) == 1,
 		"Return pays self-Stun without spending an action")
-	check(events.any(func(event: EffectEvent) -> bool: return event.action == &"shifted" and event.subject.id == opponent.iun) \
-		and not events.any(func(event: EffectEvent) -> bool: return event.action == &"move" and event.subject.id == opponent.iun),
+	check(events.any(func(event: EffectEvent) -> bool: return event.action == &"shifted" and event.subject.id == far_mover.iun) \
+		and not events.any(func(event: EffectEvent) -> bool: return event.action == &"move" and event.subject.id == far_mover.iun),
 		"Bard movement emits Shifted without a voluntary Move")
 	Action.return_to_hand(own, TargetRef.unit(second_friend.iun))
 	var second := Match.rules_runner.active
-	check(second != null and second.status == EffectExecution.Status.CONFIRMING, "A Return at distance two can trigger again this turn")
+	check(second != null and second.status == EffectExecution.Status.CONFIRMING, "A Return at distance three can trigger again this turn")
 	if second != null: second.confirm(true)
 	check(choose(own) and bard.ihx == 3, "The Bard remains an eligible relocation subject")
 
 ## The Jester must choose Flee before impact and can repeat in the same turn without spending its Deploy Soul.
+## The Jester doubles stored counters on either side while excluding itself and leaving activity untouched.
 func test_guinea_pig_jester() -> void:
+	for owner in [1, 2]:
+		fixture()
+		var caster := add(FrontierRecruits.guinea_pig_jester(1), 0)
+		var victim := plain(owner, 5)
+		var source := TargetRef.unit(caster.iun)
+		victim._change_action_counter(UnitInfo.STUN_COUNTER, 2)
+		victim._change_action_counter(UnitInfo.PHYSICAL_COUNTER, -1)
+		victim._change_action_counter(UnitInfo.SHIELD_COUNTER, 1)
+		check(not Match.rules_runner.command_available(caster.effects[1], source), "Doubling needs one Soul")
+		Match.action_event.emit(EffectEvent.new(&"deploy", source, TargetRef.hex(0)))
+		check(play(caster, 1) and choose(TargetRef.property(source, &"Soul")) and not choose(source) and choose(TargetRef.unit(victim.iun)), "Only another unit can receive doubling")
+		check(victim._counter_value(UnitInfo.STUN_COUNTER) == 4 and victim._counter_value(UnitInfo.PHYSICAL_COUNTER) == -2 and victim._counter_value(UnitInfo.SHIELD_COUNTER) == 2, "All stored signed counters double together")
+		check(caster.active and caster._counter_value(&"Soul") == 0 and Match.players[1].actions_remaining == 20, "Only one Soul is spent")
 	for family in [&"bow", &"fire", &"cannon", &"bash"]:
 		fixture()
 		var attacker := plain(1, 0)
@@ -152,7 +176,7 @@ func test_guinea_pig_jester() -> void:
 		CombatResolver.declare_bow(actor, TargetRef.hex(4), 1, 5, false, false)
 		check(choose(TargetRef.hex(5)) and jester._counter_value(&"Soul") == 0, "Jester flees again without a Soul")
 
-## Cleric's implicit Walk and friendly Mshield support repeated three-life gains after physical contact only.
+## Cleric's implicit Walk and friendly Mshield support repeated two-Shield gains after physical contact only.
 func test_hedgehog_cleric() -> void:
 	fixture()
 	var cleric := add(FrontierRecruits.hedgehog_cleric(1), 0)
@@ -171,19 +195,19 @@ func test_hedgehog_cleric() -> void:
 		and ally._counter_value(UnitInfo.MSHIELD_COUNTER) == 1, "Cleric gives Mshield 1 to a distant friend")
 	Match.active_player = 2
 	CombatResolver.declare_bow(actor, TargetRef.hex(4), 1, 2, true, true)
-	check(ally.actual_life == 5 and ally._counter_value(UnitInfo.SHIELD_COUNTER) == 1,
-		"The surviving friend gains exactly three life and one Shield")
+	check(ally.actual_life == 2 and ally._counter_value(UnitInfo.SHIELD_COUNTER) == 2,
+		"The surviving friend gains two Shield without healing")
 	CombatResolver.declare_bow(actor, TargetRef.hex(4), 1, 2, true, true)
-	check(ally.actual_life == 7 and ally._counter_value(UnitInfo.MSHIELD_COUNTER) == 1,
+	check(ally.actual_life == 1 and ally._counter_value(UnitInfo.MSHIELD_COUNTER) == 1,
 		"Physical contact preserves Mshield and the same friend can trigger again")
 	CombatResolver.declare_fire(actor, TargetRef.hex(4), 1, true, false)
-	check(ally.actual_life == 7 and ally._counter_value(UnitInfo.MSHIELD_COUNTER) == 0, "Magical contact consumes Mshield without treatment")
+	check(ally.actual_life == 1 and ally._counter_value(UnitInfo.MSHIELD_COUNTER) == 0, "Magical contact consumes Mshield without treatment")
 	Action.shield(own, target, 1, true)
 	CombatResolver.declare_bow(actor, TargetRef.hex(4), 20, 2, true, true)
 	check(ally.t_state == Enum.t_state.DEFEATED and ally._counter_value(UnitInfo.SHIELD_COUNTER) == 0,
 		"Lethal physical contact cannot trigger treatment despite the Mshield")
 
-## A friendly Wound grants Shield before its free forced Flee, while enemy wounds and mere contact do not.
+## Declaration captures each friendly occupant before impact. Wounds and unrelated hits cannot grant protection.
 func test_hedgehog_musketeer() -> void:
 	fixture()
 	var musketeer := add(FrontierRecruits.hedgehog_musketeer(1), 0)
@@ -198,18 +222,20 @@ func test_hedgehog_musketeer() -> void:
 	check(play(musketeer, 1) and choose(TargetRef.hex(1)) \
 		and musketeer._counter_value(UnitInfo.PROJECTILE_COUNTER) == 1,
 		"The printed Cannon pays one of its two Deploy projectiles")
-	CombatResolver.resolve_cannon(Match.pending_cannon_attacks.pop_front())
-	check(ally.actual_life == ally.max_life - 2 and ally._counter_value(UnitInfo.SHIELD_COUNTER) == 2,
+	check(ally.actual_life == ally.max_life and ally._counter_value(UnitInfo.SHIELD_COUNTER) == 2,
 		"The exact friendly Cannon victim is Shielded before choosing Flee")
 	check(choose(TargetRef.hex(2)) and ally.ihx == 2 and ally.last_displaced_turn == Match.turn_number,
 		"The recipient uses its own movement and is moved by the Musketeer")
-	ally.actual_life = 0
+	CombatResolver.resolve_cannon(Match.pending_cannon_attacks.pop_front())
+	check(ally.actual_life == ally.max_life, "Flee vacates the targeted hex before resolution")
 	contact(&"wound", musketeer, ally, &"cannon")
 	check(Match.rules_runner.active == null and ally._counter_value(UnitInfo.SHIELD_COUNTER) == 2,
-		"A lethal Wound cannot give Shield or Flee to its casualty")
+		"Later Wound cannot grant the reaction again")
 	var temple := plain(1, 3)
 	temple.type = Enum.type.TEMPLE
-	contact(&"wound", musketeer, temple, &"cannon")
+	ally.type = Enum.type.TEMPLE
+	CombatResolver.declare_cannon(own, TargetRef.hex(3), 1, 3, false, false, true)
+	check(ally._counter_value(UnitInfo.SHIELD_COUNTER) == 4, "An intervening friend also receives the target reaction")
 	check(temple.ihx == 3 and temple._counter_value(UnitInfo.SHIELD_COUNTER) == 2 and Match.rules_runner.active == null,
 		"An immovable friend keeps the Shield even with no legal Flee")
 
@@ -224,11 +250,11 @@ func test_lemming_monk() -> void:
 	for unit in [donor, distant, hero]: unit._change_action_counter(UnitInfo.STUN_COUNTER, 1 if unit != hero else 4)
 	var owner := Match.players[1]
 	var tokens: int = owner.actions_remaining
-	check(play(monk, 1) and not choose(TargetRef.property(TargetRef.unit(distant.iun), UnitInfo.STUN_COUNTER)) \
+	check(play(monk, 1) and choose(TargetRef.unit(monk.iun)) and not choose(TargetRef.property(TargetRef.unit(distant.iun), UnitInfo.STUN_COUNTER)) \
 		and choose(TargetRef.property(TargetRef.unit(donor.iun), UnitInfo.STUN_COUNTER)), "Only an adjacent friend's positive Stun can pay")
 	check(not choose(TargetRef.unit(donor.iun)) and choose(TargetRef.unit(hero.iun)), "Only a deployed enemy receives the transferred Stun")
 	check(donor._counter_value(UnitInfo.STUN_COUNTER) == 0 and hero._counter_value(UnitInfo.STUN_COUNTER) == 5 \
-		and hero.active and monk.active and owner.actions_remaining == tokens + 1,
+		and hero.active and not monk.active and owner.actions_remaining == tokens + 1,
 		"The free raw-counter transfer crosses five Stun without altering activity")
 	hero._change_action_counter(UnitInfo.STUN_COUNTER, -1)
 	check(owner.actions_remaining == tokens and not Match.rules_runner.command_available(monk.effects[1], TargetRef.unit(monk.iun)),
@@ -319,21 +345,29 @@ func test_wizard() -> void:
 	SynergyActions.add_counter(own, TargetRef.unit(ally.iun), UnitInfo.EMBER_COUNTER, 3)
 	SynergyActions.add_counter(own, TargetRef.unit(ally.iun), UnitInfo.EMBER_COUNTER, 1)
 	Match.rules_runner.end_boundary()
-	check(wizard._counter_value(UnitInfo.EMBER_COUNTER) == 2, "A multi-Ember gain and a queued second gain yield only one bonus")
+	check(wizard._counter_value(UnitInfo.EMBER_COUNTER) == 3, "Two independent Ember gains yield two bonuses")
 	var snapshot := preload("res://scripts/runtime/match_snapshot.gd")
 	var saved: Dictionary = snapshot._capture_state()
 	wizard.trigger_turns.clear()
 	snapshot._apply_state(saved)
 	SynergyActions.add_counter(own, TargetRef.unit(ally.iun), UnitInfo.EMBER_COUNTER, 1)
-	check(wizard._counter_value(UnitInfo.EMBER_COUNTER) == 2, "Snapshot round trip preserves this turn's reservation")
+	check(wizard._counter_value(UnitInfo.EMBER_COUNTER) == 4, "Snapshot restoration allows another independent gain")
 	Match.turn_number += 1
 	Action.decrement(own, TargetRef.property(TargetRef.unit(ally.iun), UnitInfo.EMBER_COUNTER), 1)
-	check(wizard._counter_value(UnitInfo.EMBER_COUNTER) == 2, "Removing Embers never triggers")
+	check(wizard._counter_value(UnitInfo.EMBER_COUNTER) == 4, "Removing Embers never triggers")
 	SynergyActions.add_counter(own, TargetRef.unit(ally.iun), UnitInfo.EMBER_COUNTER, 1)
-	check(wizard._counter_value(UnitInfo.EMBER_COUNTER) == 3, "A new turn permits another friendly gain")
+	check(wizard._counter_value(UnitInfo.EMBER_COUNTER) == 5, "A new turn permits another friendly gain")
+	var second := add(FrontierCatalogue.lemming_wizard(1), 4)
+	SynergyActions.add_counter(own, TargetRef.unit(ally.iun), UnitInfo.EMBER_COUNTER, 1)
+	check(second._counter_value(UnitInfo.EMBER_COUNTER) == 1 and wizard._counter_value(UnitInfo.EMBER_COUNTER) == 6, "Each Wizard responds once in the same cascade")
 
-## The Alchemist captures actual life from its paid donor, with eligibility and no early mutation.
+## Alchemist resolves Fire instantly at range two and separately captures the paid donor life.
 func test_alchemist() -> void:
+	fixture()
+	var caster := add(FrontierCatalogue.mole_alchemist(1), 0)
+	var victim := plain(2, 2, 1)
+	check(play(caster, 0) and choose(TargetRef.unit(caster.iun)) and not choose(TargetRef.hex(3)) and choose(TargetRef.hex(2)), "Instant Fire reaches two")
+	check(victim.t_state == Enum.t_state.DEFEATED and Match.pending_attacks.is_empty(), "Instant Fire resolves without queueing")
 	fixture()
 	var alchemist := add(FrontierCatalogue.mole_alchemist(2), 0)
 	var donor := plain(2, 1)
@@ -347,7 +381,12 @@ func test_alchemist() -> void:
 	check(alchemist._counter_value(UnitInfo.EMBER_COUNTER) == 3, "Award uses the donor's pre-sacrifice actual life rather than its maximum")
 
 ## Only an adjacent enemy hero's exact two-component gain grants deployment and a friendly Revive.
+## Fly reaches two, pays self-Stun once and leaves the player action balance unchanged.
 func test_thief() -> void:
+	fixture()
+	var flyer := add(FrontierCatalogue.flying_squirrel_thief(1), 0)
+	check(play(flyer, 0) and choose(TargetRef.unit(flyer.iun)) and not choose(TargetRef.hex(3)) and choose(TargetRef.hex(2)), "Fly reaches two")
+	check(flyer.ihx == 2 and flyer._counter_value(UnitInfo.STUN_COUNTER) == 1 and Match.players[1].actions_remaining == 20, "Fly costs S")
 	fixture()
 	var thief := add(FrontierCatalogue.flying_squirrel_thief(1), 0)
 	var hero := plain(2, 2)
@@ -392,8 +431,8 @@ func test_hunter() -> void:
 	check(not Match.rules_runner.busy(), "Enemy, unloaded, resolved and Gore events offer no retreat")
 	var tokens := Match.players[1].actions_remaining
 	declaration(&"bow", attacker, TargetRef.hex(2))
-	check(not choose(TargetRef.hex(0)) and choose(TargetRef.hex(1)), "Retreat is exactly one step farther from the attacker")
-	check(hunter.ihx == 1 and hunter.active and Match.players[1].actions_remaining == tokens, "Retreat pays neither activity nor an action")
+	check(choose(TargetRef.hex(0)), "Hunter can walk two after the declaration")
+	check(hunter.ihx == 0 and hunter.active and Match.players[1].actions_remaining == tokens, "Retreat pays neither activity nor an action")
 	check(attacker.effective_bow_bonus() == Vector2i.ZERO, "The adjacency bonus disappears after retreat")
 	for action in [&"bash", &"fire", &"cannon"]:
 		hunter.ihx = 2
@@ -409,9 +448,12 @@ func test_berserker() -> void:
 	var self_ref := TargetRef.unit(berserker.iun)
 	declaration(&"bash", enemy, self_ref)
 	check(berserker._counter_value(&"Soul") == 0, "Defending does not award Soul")
-	declaration(&"bash", berserker, TargetRef.unit(enemy.iun))
-	declaration(&"bash", berserker, TargetRef.unit(enemy.iun))
-	check(berserker._counter_value(&"Soul") == 2, "Each own Bash declaration awards one Soul")
+	Match.action_event.emit(EffectEvent.new(&"deploy", self_ref, TargetRef.hex(0)))
+	check(berserker._counter_value(&"Soul") == 1, "Own Deploy grants one Soul")
+	enemy.actual_life = 1
+	Match.action_event.emit(EffectEvent.new(&"bash", self_ref, TargetRef.unit(enemy.iun), {"target_max_life": enemy.max_life}, &"target"))
+	check(berserker._counter_value(&"Soul") == 1 + enemy.max_life, "Bash uses maximum life even against a wounded defender")
+	berserker._change_action_counter(&"Soul", 1 - enemy.max_life)
 	check(play(berserker, 0) and choose(TargetRef.property(self_ref, &"Soul")), "Berserker selects its own Soul balance")
 	var payment := Match.rules_runner.active.current
 	check(not payment.choose_amount(3) and payment.choose_amount(2), "X cannot exceed the stored balance")
@@ -436,9 +478,10 @@ func test_merchant() -> void:
 	check(ControlResolver.region_owner(Match.map[0]) == 2, "Fixture is enemy controlled")
 	check(Match.can_deploy(merchant.iun, 0) and not Match.can_deploy(ordinary.iun, 0), "Only Merchant bypasses enemy control")
 	check(not Match.can_deploy(merchant.iun, enemy.ihx), "Enemy control exception cannot bypass occupancy")
-	Match.players[1].has_deployed = false
+	var hero := plain(1, -1)
+	hero.type = Enum.type.HERO
 	check(not Match.can_deploy(merchant.iun, 0), "Merchant cannot precede the first hero")
-	Match.players[1].has_deployed = true
+	hero.t_state = Enum.t_state.DEFEATED
 	enemy.ihx = -1
 	enemy.t_state = Enum.t_state.UNDEPLOYED
 	check(not Match.can_deploy(merchant.iun, 0), "Neutral territory remains ineligible")
@@ -449,7 +492,7 @@ func test_merchant() -> void:
 	check(merchant.control_bonus == 3 and play(merchant, 0) and choose(ref) and choose(ref), "Merchant has +3 control and can pay AS for Shield")
 	check(merchant._counter_value(UnitInfo.TEMP_PHYSICAL_COUNTER) == 2, "Shield adds two temporary physical counters")
 
-## An adjacent friend pays exactly two Souls, then the Engineer disables one hand unit of each owner without AS.
+## Engineer can spend one adjacent counter from either owner and still requires two hand targets.
 func test_engineer() -> void:
 	fixture()
 	var engineer := add(FrontierCatalogue.beaver_engineer(1), 0)
@@ -460,14 +503,24 @@ func test_engineer() -> void:
 	var enemy_hand := plain(2, -1)
 	for unit in [donor, distant, opponent]:
 		SynergyActions.add_counter(TargetRef.unit(engineer.iun), TargetRef.unit(unit.iun), &"Soul", 2)
+	opponent.ihx = 1
+	donor.ihx = 4
+	opponent._change_action_counter(UnitInfo.STUN_COUNTER, 1)
 	var token_count := Match.players[1].actions_remaining
 	check(play(engineer, 1), "Both hands have a legal Disable target")
-	check(not choose(TargetRef.property(TargetRef.unit(distant.iun), &"Soul")) and not choose(TargetRef.property(TargetRef.unit(opponent.iun), &"Soul")), "Distant and opposing Soul balances cannot pay")
-	check(choose(TargetRef.property(TargetRef.unit(donor.iun), &"Soul")), "Adjacent friend pays the exact two Souls")
+	check(not choose(TargetRef.property(TargetRef.unit(distant.iun), &"Soul")) and not choose(TargetRef.property(TargetRef.unit(donor.iun), &"Soul")), "Neither distant unit can pay")
+	check(choose(TargetRef.property(TargetRef.unit(opponent.iun), UnitInfo.STUN_COUNTER)), "Adjacent opposing Stun can pay")
 	check(not choose(TargetRef.unit(enemy_hand.iun)) and choose(TargetRef.unit(hand.iun)), "First Disable accepts only a friend in hand")
 	check(not choose(TargetRef.unit(opponent.iun)) and choose(TargetRef.unit(enemy_hand.iun)), "Second Disable requires an opponent in hand")
-	check(hand.t_state == Enum.t_state.DEFEATED and enemy_hand.t_state == Enum.t_state.DEFEATED and donor._counter_value(&"Soul") == 0, "Both hand choices are disabled after payment")
-	check(engineer.active and Match.players[1].actions_remaining == token_count, "Soul-only command pays no activity or action")
+	check(hand.t_state == Enum.t_state.DEFEATED and enemy_hand.t_state == Enum.t_state.DEFEATED and opponent._counter_value(UnitInfo.STUN_COUNTER) == 0 and opponent._counter_value(&"Soul") == 2, "Only the selected counter pays for both Disables")
+	check(engineer.active and Match.players[1].actions_remaining == token_count, "Counter-only command pays no activity or action")
+	fixture()
+	engineer = add(FrontierCatalogue.beaver_engineer(1), 0)
+	donor = plain(1, 1)
+	donor._change_action_counter(&"Soul", 2)
+	plain(1, -1)
+	plain(2, -1)
+	check(play(engineer, 1) and choose(TargetRef.property(TargetRef.unit(donor.iun), &"Soul")) and donor._counter_value(&"Soul") == 1, "An adjacent friend can pay exactly one Soul")
 
 ## Crossbowman needs its own ammo for Bow, loads on its own Deploy and gains Bow damage on its own Hit.
 func test_crossbowman() -> void:
@@ -475,7 +528,7 @@ func test_crossbowman() -> void:
 	var crossbowman := add(FrontierCatalogue.marmot_crossbowman(1), 0)
 	var ally := plain(1, 1)
 	var enemy := plain(2, 2)
-	check(not play(crossbowman, 0) and crossbowman.active and Match.pending_bow_attacks.is_empty(),
+	check(not Match.rules_runner.command_available(crossbowman.effects[0], TargetRef.unit(crossbowman.iun)) and crossbowman.active and Match.pending_bow_attacks.is_empty(),
 		"An unloaded Crossbowman cannot shoot or pay activity")
 	Match.action_event.emit(EffectEvent.new(&"deploy", TargetRef.unit(ally.iun), TargetRef.hex(1)))
 	check(crossbowman._counter_value(UnitInfo.PROJECTILE_COUNTER) == 0, "Another card's Deploy grants no Projectiles")
@@ -485,7 +538,7 @@ func test_crossbowman() -> void:
 	contact(&"wound", crossbowman, enemy)
 	check(crossbowman.bow_damage_bonus == 0, "An ally's Hit and a standalone Wound do not qualify")
 	contact(&"hit", crossbowman, enemy, &"bow", 0)
-	check(crossbowman.bow_damage_bonus == 1 and crossbowman.bow_range_bonus == 0, "Own contact adds damage even when blocked by modifiers")
+	check(crossbowman.bow_damage_bonus == 1 and crossbowman.bow_range_bonus == 1, "Own contact adds damage even when blocked by modifiers")
 
 ## Paladin pays self-Stun and enemy-hero Shield atomically before a selected friendly Bash participant receives Shield.
 func test_paladin() -> void:
@@ -507,11 +560,11 @@ func test_paladin() -> void:
 	check(play(paladin, 1) and choose(TargetRef.unit(paladin.iun)), "Paladin selects one self-Stun as part of the payment")
 	check(paladin.active and not choose(TargetRef.unit(enemy.iun)), "Ordinary opponents cannot pay the enemy-hero Shield cost")
 	check(choose(TargetRef.unit(hero.iun)), "Only the deployed enemy hero can take the payment Shield")
-	check(not paladin.active and hero._counter_value(UnitInfo.TEMP_PHYSICAL_COUNTER) == 2 \
+	check(not paladin.active and hero._counter_value(UnitInfo.TEMP_PHYSICAL_COUNTER) == 1 \
 		and ally._counter_value(UnitInfo.TEMP_PHYSICAL_COUNTER) == 0, "Enemy hero is shielded before the friendly consequence")
 	check(not choose(TargetRef.unit(bystander.iun)) and not choose(TargetRef.unit(enemy.iun)), "Nonparticipant friend and Bash enemy cannot take the consequence")
 	check(choose(TargetRef.unit(ally.iun)), "A friendly Bash participant receives Shield")
-	check(ally._counter_value(UnitInfo.TEMP_PHYSICAL_COUNTER) == 2 and hero._counter_value(UnitInfo.TEMP_PHYSICAL_COUNTER) == 2, "Only the selected friend and opposing hero gain Shield")
+	check(ally._counter_value(UnitInfo.TEMP_PHYSICAL_COUNTER) == 2 and hero._counter_value(UnitInfo.TEMP_PHYSICAL_COUNTER) == 1, "Only the selected friend and opposing hero gain Shield")
 	check(not paladin.active and paladin._counter_value(UnitInfo.STUN_COUNTER) == 1 and Match.players[1].actions_remaining == tokens, "One Stun and no player action pay the pair")
 
 ## Pirate's free Walk requires a reachable Bash and buffs only other allies' Walk ranges while deployed.
@@ -527,9 +580,9 @@ func test_pirate() -> void:
 	enemy.ihx = 3
 	check(CombatResolver.can_move(ref, TargetRef.hex(1), 2, false, true), "An unreachable enemy does not prohibit an empty landing")
 	enemy.ihx = 2
-	check(play(pirate, 0) and not choose(TargetRef.hex(1)), "A reachable enemy excludes an otherwise legal empty landing")
-	check(choose(TargetRef.hex(2)) and pirate.ihx == 2 and Match.bashes.size() == 1, "Free Walk lands on the enemy and declares Bash")
-	check(pirate.active and Match.players[1].actions_remaining == tokens, "Compulsory Bash does not add an action or Stun cost")
+	check(play(pirate, 0) and choose(ref) and not choose(TargetRef.hex(1)), "A reachable enemy excludes an otherwise legal empty landing")
+	check(choose(TargetRef.hex(2)) and pirate.ihx == 2 and Match.bashes.size() == 1, "Walk lands on the enemy and declares Bash")
+	check(not pirate.active and Match.players[1].actions_remaining == tokens - 1, "Walk into Bash costs AS")
 	Action.return_to_hand(ref, ref)
 	check(ally.effective_action_values(&"move", [1]) == [1], "Leaving the board removes the live Walk bonus")
 
@@ -560,10 +613,10 @@ func test_printed_commands() -> void:
 				"Marmot Crossbowman spends exactly one of its own Projectiles automatically")
 		check(not choose(TargetRef.hex(reach + 1)) and choose(TargetRef.hex(reach)), "%s enforces its printed reach" % unit.name)
 		check(not unit.active and unit._counter_value(UnitInfo.STUN_COUNTER) == 1, "%s pays one self-Stun" % unit.name)
-		check(Match.players[1].actions_remaining == tokens - (0 if unit == cards.back() else 1), "%s pays its printed action policy" % unit.name)
+		check(Match.players[1].actions_remaining == tokens - (0 if unit.effects[0].is_action_free() else 1), "%s pays its printed action policy" % unit.name)
 		match action:
 			&"move", &"fly": check(unit.ihx == reach, "%s lands at the chosen hex" % unit.name)
-			&"fire": check(Match.pending_attacks.size() == 1, "%s queues Fire" % unit.name)
+			&"fire": check(Match.pending_attacks.size() == (0 if index == 3 else 1), "%s uses its printed Fire timing" % unit.name)
 			&"cannon": check(Match.pending_cannon_attacks.size() == reach, "%s queues the selected Cannon line" % unit.name)
 			&"bow": check(Match.pending_bow_attacks.size() == 1, "%s queues Bow" % unit.name)
 
@@ -585,5 +638,5 @@ func test_concise_rule_text() -> void:
 	check(not EffectText.describe_effect(wizard.trigger_effects[0], wizard).contains("deployed"), "Wizard implies deployed friends")
 	check(EffectText.describe_effect(thief.trigger_effects[0], thief).contains(EffectText.life_change(1, 1)),
 		"Thief uses compact heart notation")
-	check(EffectText.describe_effect(hunter.trigger_effects[0], hunter).begins_with("friend with Projectiles attacks: Walk 1 away from it"),
-		"Hunter's retreat names the attacking friend once")
+	check(EffectText.describe_effect(hunter.trigger_effects[0], hunter).begins_with("A friend with a Projectile attacks: this unit Walks 2"),
+		"Hunter can Walk two after a loaded friend attacks")

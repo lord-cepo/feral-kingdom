@@ -60,6 +60,11 @@ func capture_event(event: EffectEvent) -> void:
 		return
 	if _suppresses_event_triggers(event): return
 	var captured: Array = []
+	# One Ember cascade can reach multiple Wizards, including through copied rules.
+	var ember_recipients := {}
+	if event.action == &"ember_added" and active != null and active.triggering_event != null \
+			and active.triggering_event.action == &"ember_added":
+		ember_recipients = active.ember_recipients
 	for owner in [event.controller, 3 - event.controller]:
 		for unit in Match.army:
 			if unit == null or unit.player != owner or unit.t_state != Enum.t_state.DEPLOYED: continue
@@ -78,6 +83,10 @@ func capture_event(event: EffectEvent) -> void:
 					diagnostics.append(ctx.error)
 					continue
 				if not passes: continue
+				if event.action == &"ember_added" and definition.consequence is Effect.ConsequencePhrase \
+						and definition.consequence.verb.name == &"add_counter" and definition.consequence.verb.user_params[0] == UnitInfo.EMBER_COUNTER:
+					if ember_recipients.has(unit.iun): continue
+					ember_recipients[unit.iun] = true
 				var turn_key := definition.once_per_turn_key
 				if not turn_key.is_empty():
 					if unit.trigger_turns.get(turn_key, -1) == event.turn_number: continue
@@ -85,6 +94,7 @@ func capture_event(event: EffectEvent) -> void:
 				if activation_count == 0: activation_count = _death_activation_count(unit, event)
 				for repeat in activation_count:
 					var execution := EffectExecution.new(definition, ctx.source, event)
+					execution.ember_recipients = ember_recipients
 					execution.captured_trigger = true
 					execution.managed = true
 					captured.append(execution)
@@ -432,10 +442,13 @@ func schedule(steps: Array) -> void:
 
 ## Instant attacks call inside their declaration boundary; defer damage only when this declaration captured a pre-impact reaction.
 ## Append behind the declaration's captured triggers and ahead of later combat or token continuations.
+## Per-unit Cannon reactions share the originating declaration ID even when multiple units must Flee.
 func defer_reacted_attack(event: EffectEvent, impact: Callable) -> bool:
 	var queue := active.followups if active != null else boundary_work
 	for item in queue:
-		if item is EffectExecution and item.triggering_event == event and item.definition.before_attack_resolution:
+		if not item is EffectExecution or not item.definition.before_attack_resolution: continue
+		var trigger: EffectEvent = item.triggering_event
+		if trigger == event or (trigger != null and trigger.data.get("declaration_id", -1) == event.occurrence_id):
 			queue.append(impact)
 			return true
 	return false

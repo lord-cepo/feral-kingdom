@@ -277,6 +277,9 @@ func test_musketeer() -> void:
 	friend.actual_life = 0
 	friend.max_life = 7
 	counter(friend, &"physical").value = 2
+	var far := plain(2, 3)
+	Match.defeat(TargetRef.unit(far.iun))
+	check(not Match.rules_runner.busy(), "A distant death cannot trigger Musketeer")
 	var enemy := plain(2, 2)
 	Match.defeat(TargetRef.unit(enemy.iun))
 	check(not choose(TargetRef.unit(enemy.iun)), "Musketeer cannot revive the opposing casualty")

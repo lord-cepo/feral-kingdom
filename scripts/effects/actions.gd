@@ -268,14 +268,14 @@ static func up_life(subject: TargetRef, target: TargetRef, actual_delta: int, ma
 ## Includes Action-free in Fire legality while leaving activity cost to EffectExecution.
 ## Verbs.fire() binds this check; PhraseExecution calls it before offering and committing hexes.
 static func can_fire(subject: TargetRef, target: TargetRef, amount: int, _instant: bool,
-		_pierce: bool, action_free: bool) -> bool:
+		_pierce: bool, action_free: bool, _kindle: bool = false) -> bool:
 	return CombatResolver.can_fire(subject, target, amount, action_free)
 
 ## Declares Fire with its action-token exemption passed to the resolver.
 ## The Verb created by Verbs.fire() calls this after its matching legality check.
 static func fire(subject: TargetRef, target: TargetRef, amount: int, instant: bool = false,
-		pierce: bool = false, action_free: bool = false) -> bool:
-	return CombatResolver.declare_fire(subject, target, amount, instant, pierce, action_free)
+		pierce: bool = false, action_free: bool = false, kindle: bool = false) -> bool:
+	return CombatResolver.declare_fire(subject, target, amount, instant, pierce, action_free, kindle)
 
 ## Checks the captured Bow action's amount, range, phase, token, and enemy/empty destination.
 ## Verbs.bow() invokes it while deriving the phrase's legal target hexes.
