@@ -12,13 +12,13 @@ static func grow_on_disable(friendly: bool) -> Effect:
 	return Effect.on_event(event, Effect.ConsequencePhrase.new(Selectors.Self.new(), gain,
 		Selectors.Self.new(), Effect.Phrase.TargetMode.ALL))
 
-## Disable one friendly hand card as the only cost. The owner gains a deployment after payment followups.
+## Wild Tamia pays self-Stun and disables one friendly nonhero for a deployment.
 static func disable_for_deployment() -> Effect:
 	var owner := QuerySelector.new(TargetRef.Kind.PLAYER)
 	owner.relative_owner = Enum.YOU
 	var cost := AdventurerRules.disable_cost()
 	cost.target.excluded_type = Enum.type.HERO
-	return SynergyRules.command(SynergyRules.phrase(Verbs.grant_deployments(1), owner, true), 0, false, cost)
+	return SynergyRules.command(SynergyRules.phrase(Verbs.grant_deployments(1), owner, true), 1, false, cost)
 
 ## Grey Squirrel pays activity but no player action to give one adjacent friend +1 Bow damage and range through the current turn's End cleanup.
 ## Recipient-bound TimedGrant survives source departure, affects captured Bow values, and expires after End followups; it is not a permanent counter.
@@ -26,12 +26,20 @@ static func prepare_bow() -> Effect:
 	var adjacent := Selectors.UnitsOn.new(DistanceSelector.new(1)).where(WoodlandRules.friends())
 	return Collection.grant_action_values(&"bow", [1, 1], adjacent, false, true)
 
-## Returning an adjacent friend pays for two Mshield on the Marmot without spending activity.
+## Wild Marmot returns an adjacent friend with AS before choosing another deployed friend for protection.
 static func return_friend() -> Effect:
 	var verb := Verbs.return_to_hand()
 	verb.atomic_cost = true
 	var cost := Effect.CostPhrase.new(Selectors.Self.new(), verb, SynergyRules.friends_within(1, true))
-	return SynergyRules.command(SynergyRules.phrase(Verbs.mshield(2), Selectors.Self.new(), true), 0, false, cost)
+	var effect := SynergyRules.command(SynergyRules.phrase(Verbs.mshield(2), FrontierCatalogue.other_friends()), 1, true, cost)
+	effect.condition = SeparateReturnRecipient.new()
+	return effect
+
+## The adjacent friend leaves play during payment and cannot be the only available Mshield recipient.
+class SeparateReturnRecipient extends Condition:
+	## Command availability checks for two distinct other friends before committing either cost.
+	func test(ctx: RuleContext) -> bool:
+		return FrontierCatalogue.other_friends().resolve(ctx).size() >= 2
 
 ## Dormouse's Deploy trigger chooses exactly one adjacent unit of either owner; the event subject must be SELF.
 ## Exact distance one excludes the deploying card and every occupant on its own hex; no activity cost accompanies Deploy.
@@ -49,7 +57,7 @@ static func return_bash_attacker() -> Effect:
 		TargetRef.Kind.UNIT, TargetRef.Kind.UNIT, &"target")
 	var response := Effect.on_event(attacked, Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.return_to_hand(),
 		Selectors.Reference.new(Selectors.Anchor.EVENT_SUBJECT), Effect.Phrase.TargetMode.ALL))
-	response.rule_text = "This unit Endures: Return the attacker."
+	response.rule_text = "This unit defends: Return the attacker."
 	return response
 
 ## Chinchilla's own Deploy grants one remaining deployment to its owner, never an action or automatic placement.

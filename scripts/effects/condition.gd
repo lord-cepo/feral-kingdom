@@ -8,14 +8,14 @@ extends RefCounted
 func test(_ctx: RuleContext) -> bool:
 	return false
 
-## Matches a pending Bash involving the current recipient, with optional opponent/hero constraints.
-## Bashing conditions call this during live state reads without changing encounters.
-func _matches_bash(ctx: RuleContext, require_enemy: bool = false, require_enemy_hero: bool = false) -> bool:
+## Continuous Bash conditions require live participants. Charging also requires the bound recipient to be the attacker.
+func _matches_bash(ctx: RuleContext, require_enemy: bool = false, require_enemy_hero: bool = false, attacking: bool = false) -> bool:
 	if ctx == null or ctx.recipient == null or ctx.recipient.kind != TargetRef.Kind.UNIT: return false
 	var unit := Match.get_unit(ctx.recipient.id)
 	if unit == null or unit.t_state != Enum.t_state.DEPLOYED: return false
 	for bash in Match.bashes:
 		if bash == null or bash.resolved: continue
+		if attacking and bash.attacker_id != unit.iun: continue
 		var other_id := bash.defender_id if bash.attacker_id == unit.iun else bash.attacker_id if bash.defender_id == unit.iun else -1
 		var other := Match.get_unit(other_id)
 		if other == null or other.t_state != Enum.t_state.DEPLOYED: continue
@@ -23,6 +23,12 @@ func _matches_bash(ctx: RuleContext, require_enemy: bool = false, require_enemy_
 		if require_enemy_hero and (other.player == unit.player or other.type != Enum.type.HERO): continue
 		return true
 	return false
+
+## Grey Squirrel Pikeman grants its owner an extra action during an unresolved Charge.
+class Charging extends Condition:
+	## ContinuousEffect queries the live encounter without changing either participant.
+	func test(ctx: RuleContext) -> bool:
+		return _matches_bash(ctx, false, false, true)
 
 ## True when the bound recipient is alive, deployed, and below printed maximum life.
 ## StateModifier defaults recipient to SELF; aura definitions can test each recipient independently.

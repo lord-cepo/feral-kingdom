@@ -8,8 +8,8 @@ object-authored definitions; no rule-text parser is involved.
 | Rat Dark Mage | 2 / Starting | Kindle Fire 2, range 2; default Walk 1 | Own death: choose one unit to Reset. |
 | Wild Rat | 3 / Starting | Walk 2 | Friendly unit death triggers activate one additional time. This is a static aura, not a death trigger on Wild Rat. |
 | Rat Musketeer | 1 / Front | [S] Cannon 2, range 2; default Walk 1 | Enemy death within two: choose another friendly defeated non-hero to return to hand. |
-| Rat Thief | 1 / Intermediate | [A] Walk 2. [S] Instant Bow 1, range 1 | Wound: choose one effect of the wounded unit to Copy. |
-| Rat Warrior | 3 / Starting | Walk 2; pay 2 Soul plus normal activity/action cost for +1 deployment | Friendly return to hand: +1 Soul on this unit. |
+| Rat Thief | 1 / Intermediate | [S] Walk 2. [S] Instant Bow 1, range 1 | Wound: choose one effect of the wounded unit to Copy. |
+| Rat Warrior | 3 / Starting | Walk 2; pay 2 Soul plus self-Stun for +1 deployment | Friendly return to hand: +1 Soul on this unit. |
 | Rat Pikeman | 2 / Intermediate | Walk 3 | Physical contribution equals your remaining deployments minus the opponent's, including negative differences. |
 | Rat Swordsman | 3 / Starting | Walk 2 | +1 physical while bashing; when its original defender leaves a Bash it initiated, +1 action on its owner's next turn. |
 
@@ -96,7 +96,7 @@ the main inspection panel. Example: hold Ctrl over Reset to inspect its meaning,
 then hover the skull to read the death entry. Replay links remain clickable.
 
 EffectText derives rat wording from rule objects: Swordsman's original-defender
-flee trigger and Bash condition, Warrior's `[C] 2 soul: +1 deploy` and friendly
+flee trigger and Bash condition, Warrior's `[S] −2 soul: +1 deploy` and friendly
 Return trigger, Pikeman's colored deployment-difference formula, Thief's Copy
 target and Wild Rat's friendly death-trigger amplification. Revive uses its word
 instead of an angel glyph. C explains written payment plus an action; AC explains
@@ -111,4 +111,4 @@ uses the replacement seated state `81cd8019-ce0b-4720-b949-7734ac9055f4`.
 
 Verification now includes `tests/rat_effects_test.tscn`, with focused cases for each rat ability, Disable, no-action defeat, source attribution, Copy categories and Reset. Run history and commands are recorded in M2_EXECUTION.md.
 
-Warrior hover order: EffectText.unit_lines places bundled deployment conversions after triggers, displaying Walk, friendly Return → Soul, then [C] 2 soul → deploy. Definition indices, action shortcuts, and execution order remain unchanged.
+Warrior hover order: EffectText.unit_lines places bundled deployment conversions after triggers, displaying Walk, friendly Return → Soul, then [S] −2 soul → deploy. Definition indices, action shortcuts, and execution order remain unchanged.

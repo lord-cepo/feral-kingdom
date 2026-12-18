@@ -118,8 +118,11 @@ func setup(owner_controller: LocalMatchController, unit: UnitInfo) -> void:
 		_inherit_button_material(button)
 
 ## RichTextLabel lays out one centered line even when an authored description contains a line break.
+## Parchment alone omits the standard AS prefix. Keep every other cost and the underlying command intact.
 static func _single_line_caption(text: String) -> String:
-	return "[center]%s[/center]" % text.replace("\n", " ")
+	# All fit passes use this formatter, including the compact and final fallback.
+	var caption := text.trim_prefix("[lb]AS[rb]").trim_prefix("[AS]").strip_edges()
+	return "[center]%s[/center]" % caption.trim_prefix(":").strip_edges().replace("\n", " ")
 
 ## The caption's resized signal supplies its usable width after the shortcut and margins take their space.
 ## Keep the cost visible when falling back to shorter captions on narrow parchment.

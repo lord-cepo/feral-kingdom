@@ -84,12 +84,12 @@ from the GPU to calculate portrait bounds. Missing seated-direction images use
 the existing front idle pose; no new animation is invented.
 
 `BoardCharacter._art_for` uses the idle alpha bounds to cache a tightly cropped
-atlas view. HexCell and travelling overlays call `setup` to fit that silhouette
-to 144 world pixels, the previous median. Guinea Pig Berserker scales from
-40 visible pixels and Mouse Sorcerer from 61. Both keep their aspect ratio.
+atlas view. HexCell and travelling overlays call `setup` to fit the south-facing
+standing silhouette shown after the rise to 144 world pixels. Guinea Pig
+Berserker uses its 49-pixel standing height instead of its 40-pixel seated height.
 `_show_frame` aligns the feet 52 world pixels below the figure origin and
 preserves the original horizontal registration for full animation frames.
-Walk, rise, facing and action clips retain the idle scale to avoid pulsing.
+Seated, walk, rise, facing and action frames retain that uniform scale to avoid pulsing.
 Watch Games uses the same cropped view through `replay_texture`. Portraits
 in Build and the side trays keep their own layout.
 

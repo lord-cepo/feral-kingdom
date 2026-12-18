@@ -90,18 +90,21 @@ func test_marmot() -> void:
 	var marmot := add(CardCatalogue.wild_marmot(1), 0)
 	var friend := plain(1, 1)
 	var enemy := plain(2, 2)
+	check(not Match.rules_runner.command_available(marmot.effects[1], TargetRef.unit(marmot.iun)), "Returned friend cannot also receive protection")
 	var distant := plain(1, 4)
 	counter(friend, &"physical").value = 3
-	check(Match.rules_runner.submit(marmot.effects[1], TargetRef.unit(marmot.iun)), "Marmot submits Return")
+	check(Match.rules_runner.submit(marmot.effects[1], TargetRef.unit(marmot.iun)) and choose(TargetRef.unit(marmot.iun)), "Marmot submits Return")
 	check(not choose(TargetRef.unit(marmot.iun)) and not choose(TargetRef.unit(enemy.iun)) and not choose(TargetRef.unit(distant.iun)), "Marmot excludes self/enemy/distant identities")
 	check(choose(TargetRef.unit(friend.iun)), "Marmot selects adjacent friend")
 	check(friend.t_state == Enum.t_state.UNDEPLOYED and counter(friend, &"physical").value == 0, "Marmot Return clears the friend's acquired counter")
-	check(marmot.active and marmot._counter_value(UnitInfo.MSHIELD_COUNTER) == 2 and Match.players[1].actions_remaining == 10, "Return alone pays for two Mshield")
+	check(not choose(TargetRef.unit(marmot.iun)) and not choose(TargetRef.unit(enemy.iun)) and choose(TargetRef.unit(distant.iun)), "Protect a different deployed friend")
+	check(not marmot.active and distant._counter_value(UnitInfo.MSHIELD_COUNTER) == 2 and Match.players[1].actions_remaining == 9, "Return and AS grant protection")
 
 ## Jerboa's defensive declaration returns only the enemy attacker, cancels Bash and emits no Flee; outgoing Bash never qualifies.
 func test_jerboa() -> void:
 	fixture()
 	var jerboa := add(CardCatalogue.wild_jerboa(1), 1)
+	check(not jerboa.effects[0].is_action_free() and EffectText.describe_effect(jerboa.effects[0], jerboa).begins_with("[lb]AS[rb]"), "Wild Jerboa Pull requires AS")
 	var enemy := plain(2, 0)
 	Match.active_player = 2
 	check(CombatResolver.move_unit(TargetRef.unit(enemy.iun), TargetRef.hex(1), 1, false, true), "Enemy enters Jerboa's hex")
@@ -366,7 +369,7 @@ func test_name_groups_and_wording() -> void:
 	check(EffectText._anchor(Selectors.Anchor.EVENT_SUBJECT) == "it" and EffectText._anchor(Selectors.Anchor.EVENT_TARGET) == "that unit", "Short pronouns preserve event subject/object identity")
 	check(not EffectText._condition(Condition.BashingEnemy.new(), "this unit", unit).contains("enemy"), "Bash condition omits the implicit enemy qualifier")
 	check(EffectText.describe_effect(WoodlandRules.bomb_and_flee(), unit).contains("Flee") and not EffectText.describe_effect(WoodlandRules.bomb_and_flee(), unit).contains("using this unit"), "Flee rules text leaves movement explanation in the glossary")
-	check(EffectText.describe_effect(WoodlandRules.grow_with_friends(), unit).contains("at least one is positive"), "Explorer's compact life event preserves positivity qualification")
+	check(EffectText.describe_effect(WoodlandRules.grow_with_friends(), unit).contains("max Life increases by X"), "Explorer's compact life event preserves positivity qualification")
 	var snapshot := preload("res://scripts/runtime/match_snapshot.gd")
 	check(snapshot._restore_props([{"name": "wild", "increment": int(Enum.p_increment.FLAG), "value": 1, "target": int(Enum.p_target.UNIT)}]).is_empty(), "Old saved Wild flags are discarded")
 

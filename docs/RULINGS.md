@@ -234,7 +234,7 @@ triggers. Their loss remains provisional until causal work finishes. Explicit
 recovery can save them; restoring health while leaving the hero defeated cannot.
 Ordinary combat/Disable hero losses and Revive's non-hero restriction are unchanged.
 
-Pikeman supplies a live +1 action allowance while bashing. Spending is tracked
+Grey Squirrel Pikeman supplies a live +1 action allowance while charging. Spending is tracked
 separately so Bash entry/exit cannot refill spent actions. Courier transfers up
 to two counters of one selected kind between different deployed units of either
 owner within 2, conserving their sum. Transfer changes counters, not activity,
@@ -350,7 +350,7 @@ origin, restoration merges using ordinary same-hex damage/Pierce rules.
   before resolving Revive, even if no card can be revived.
 - Rat Hunter checks positive stored Projectiles on the friendly actor when
   they Charge or declare Bow, Fire or Cannon. Hunter can Walk up to two in any legal direction.
-- Guinea Pig Berserker earns one Soul on Deploy and the defender maximum life in Souls on Bash declaration and retains the
+- Guinea Pig Berserker earns two Souls on Deploy and the defender maximum life in Souls on Bash declaration and retains the
   paid X through the Walk and modifier grant. The latter expires at enemy End.
 - Mara Merchant allows enemy control, never neutral control. Red Squirrel
   Paladin pays self-Stun and Shield on the opposing deployed hero before
@@ -374,7 +374,7 @@ See [Frontier units](FRONTIER_UNITS.md) for the caller map and card examples.
 - Beaver Bard reads the recorded origin of each friendly Bash declaration.
   Hedgehog Cleric reads surviving life and positive Mshield after physical
   contact, then gives two Shield without healing.
-- Guinea Pig Jester Flees before Instant impact without payment. Cannon uses
+- Guinea Pig Jester has no automatic Flee. Cannon uses
   the whole captured line. Bow/Fire keep their original victim and hex. The
   Musketeer's Shield lands before Flee and survives a failed movement choice.
 - Lemming Monk grants a raw Stun counter. The live action is present only
@@ -397,16 +397,12 @@ An equal result uses a coin toss shared by the two seats.
 
 Red Squirrel King's Fire costs [S]. It requires an active King, leaves him
 inactive with one additional Stun and preserves the player's action balance.
-Only his own Fire declaration triggers his free Mend. His default Walk costs
-[AS]. Printing [AS] on other standard commands changes no payment or timing.
+Kindle grants one Ember on surviving contact. His separate [S] command spends X Ember to gain +0/+X Life. Default Walk costs [AS].
 
 ## FK-18 - Counter payments and reach
 
 An empty bracket pair [] means no action or self-Stun payment. Pay the
-printed negative counter amount once. Engineer can pay from either side
-at distance one. Witch pays one friendly Ember and Chinchilla Alchemist
-pays one own Soul. Rogue theft spends an action only and its Walk spends
-self-Stun only. Mole King throws Bomb 3 at range 3.
+printed negative counter amount once. Engineer pays [S] and a counter from either side at distance one. Dormouse Witch pays [S] and one friendly Ember. Chinchilla Alchemist pays [S] and X of its own Souls for Instant Fire X at range three. Rogue theft and Walk both cost [S]. Mole King throws Bomb 3 at range 3.
 
 ## FK-19 - Target, Hit and Wound rewards
 
@@ -417,7 +413,7 @@ each friendly Hit even when damage is zero. Grey Squirrel Musketeer counts
 only its own Wounds, one projectile per wounded unit of either side.
 
 Jester doubles signed stored counters, including Stun and temporary protection,
-on one other deployed unit of either owner. Flags, printed stats, live bonuses
+on one adjacent unit of either owner for [S] and one Soul. Flags, printed stats, live bonuses
 and timed effects stay unchanged. Naturalist can Reset itself or either side
 within two. Wizard sees any successful Reset.
 
@@ -425,4 +421,11 @@ within two. Wizard sees any successful Reset.
 
 Jerboa Jester watches entry from outside its region that immediately gives the entrant's player control. Walk, Fly, forced movement and deployment qualify. A change to life alone, movement within the region or entry under existing control cannot trigger it. The delayed 3P Bow follows ordinary original-victim rules and gives no choice of another enemy.
 
-Jerboa Pyromancer watches each own Fire declaration, even on an empty hex. Kindle checks surviving contact at resolution and awards the deployed Fire user one Ember. The two timings are independent. Wild Chinchilla may decline its replacement. Wild Mouse pays a future action to the opponent each time it borrows Souls, with no action or Stun cost and no printed turn cap.
+Jerboa Pyromancer watches each own Fire declaration, even on an empty hex. Kindle checks surviving contact at resolution and awards the deployed Fire user one Ember. The two timings are independent. Wild Chinchilla may decline its replacement. Wild Mouse pays a future action to the opponent each time it borrows Souls, and pays [S].
+
+## FK-21 - Balance and targets
+
+- Choose positive X up to the available balance. Self-Stun and the resource commit together. Red Squirrel Druid spends Soul and Red Squirrel King spends Ember. Both increase only maximum life. Red Squirrel Explorer gains physical equal to a friendly maximum increase, including its own. Healing alone gives nothing.
+- Jerboa Soldier grants one Mshield to the other friendly hitter, including on zero damage. Grey Squirrel Pikeman grants the action only as an unresolved attacker.
+- Wild Marmot pays [AS] and Returns an adjacent friend, then selects another deployed friend other than itself at any distance. Lemming Monk takes Stun from an adjacent friend and gives a counter to an enemy within two. Otter Blacksmith may choose any friend within two, including itself.
+- Jerboa Scout Walk 3 and the Walk 2 of Rat Thief, Rat Pirate and Wild Grey Squirrel cost [S]. Wild Jerboa Pull costs [AS]. Self-Stun also accompanies Rat Warrior's conversion, Grey Squirrel Wizard's Return, Wild Tamia's Disable and Guinea Pig Berserker's paid Walk.

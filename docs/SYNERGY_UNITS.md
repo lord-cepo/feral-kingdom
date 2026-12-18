@@ -51,8 +51,7 @@ in this roster pay neither A nor S and are mandatory unless explicitly optional.
   one Soul per friendly Hit, including zero damage, and spends two plus AS to upgrade one chosen
   friendly ability within 2 by +1/+0. Guardian's high-physical friends at any distance
   gain +1 Bow damage. Wizard gains one Soul whenever any unit is Reset and spends
-  only one Soul to Return any adjacent unit. Pikeman has Pull 2/2 and a live +1 action while
-  bashing.
+  one Soul and self-Stun to Return any adjacent unit. Pikeman has 2 life, Pull 2/2 and +1 action while charging.
 - **Beavers:** Warrior has +1 magical and separately gives friends on inert bombs
   +1 magical, including SELF when eligible. Guardian's high-physical
   friends gain +1 magical. Architect spends Soul plus AS for Bomb 3/3 and earns
@@ -62,7 +61,7 @@ in this roster pay neither A nor S and are mandatory unless explicitly optional.
   Warrior has +3 physical while bashing a stunned enemy.
   Cannoneer gives a chosen friend one Ember per own Hit. Assassin has
   Steady/First Strike. Pyromancer's Fire declaration chooses one adjacent friend
-  for one Ember. Soldier gains Mshield 1 on SELF after another friend hits. Courier
+  for one Ember. Soldier gives Mshield 1 to another friend when that friend hits. Courier
   transfers counters for S only.
 - **Marmots:** Halberdier sacrifices a friend within 2 plus AS for persistent
   +X/+X using the sacrificed current life. Paladin Revives an eligible friend after a friendly Sacrifice, with no
@@ -122,7 +121,7 @@ if the user supplies a different interpretation.
   watcher on either side. This includes good and bad ETB and external watchers.
   Normal deployment costs and entry Stun remain. Exact adjacency excludes the
   source's own entry unless another Sentinel qualifies.
-- **Pikeman:** one live player action while any pending Bash involves it;
+- **Pikeman:** one live player action while it attacks in a pending Bash;
   multiple sources stack. The separate spending ledger can be negative after
   bonus actions are spent. Leaving/re-entering Bash changes the allowance without
   refilling spending. A committed action still charges once if it removes its own

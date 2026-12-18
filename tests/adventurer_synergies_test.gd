@@ -108,7 +108,7 @@ func test_warlock_disable_engines() -> void:
 	check(count_event(&"disable") == 1 and count_event(&"revive") == 1 and count_event(&"return_to_hand") == 1, "Zone recovery publishes its three distinct occurrences once")
 	check(Match.players[1].base_actions_remaining == before, "[3S] chain spends no player action")
 
-## A single Druid maximum-life increase feeds Explorer's magic and Wild Red Squirrel's captured Instant Bow without recursive growth.
+## A single Druid maximum-life increase feeds Explorer's physical counter and Wild Red Squirrel's captured Instant Bow without recursive growth.
 func test_druid_growth_watchers() -> void:
 	fixture()
 	var druid := add(AdventurerCatalogue.red_squirrel_druid(1), 0)
@@ -116,11 +116,12 @@ func test_druid_growth_watchers() -> void:
 	var squirrel := add(CardCatalogue.wild_red_squirrel(1), 2)
 	var enemy := plain(2, 3)
 	druid._change_action_counter(&"Soul", 1)
-	if not submit(druid, 0): return
+	if not submit(druid, 0) or not take(TargetRef.unit(druid.iun)): return
 	if not take(TargetRef.property(TargetRef.unit(druid.iun), &"Soul")): return
+	if not Match.rules_runner.active.current.choose_amount(1): return
 	check(druid.actual_life == 2 and druid.max_life == 3, "Druid increases only maximum life")
 	check(druid.state_effects[0].evaluate(RuleContext.new(TargetRef.unit(druid.iun))) == Vector2i.ONE, "Druid's live modifier sees the same growth")
-	check(explorer._counter_value(UnitInfo.PHYSICAL_COUNTER) == 0 and explorer._counter_value(UnitInfo.MAGICAL_COUNTER) == 1, "Explorer copies only the actual positive maximum component")
+	check(explorer._counter_value(UnitInfo.PHYSICAL_COUNTER) == 1 and explorer._counter_value(UnitInfo.MAGICAL_COUNTER) == 0, "Explorer copies only the actual positive maximum component")
 	check(Match.rules_runner.active.source.id == squirrel.iun, "Wild Squirrel retains one triggered Bow choice")
 	if not take(TargetRef.hex(enemy.ihx)): return
 	check(Match.pending_bow_attacks.is_empty() and count_event(&"life_increase") == 1, "Captured Bow is instant and its bonuses do not invent new life increases")
@@ -158,7 +159,7 @@ func test_ember_witch_and_merchants() -> void:
 	var donor := plain(1, 5)
 	SynergyActions.add_counter(TargetRef.unit(alchemist.iun), TargetRef.unit(donor.iun), UnitInfo.EMBER_COUNTER, 2)
 	check(alchemist._counter_value(&"Soul") == 1, "Two Embers in one award earn exactly one Soul")
-	if not submit(witch, 2): return
+	if not submit(witch, 2) or not take(TargetRef.unit(witch.iun)): return
 	if not take(TargetRef.property(TargetRef.unit(donor.iun), UnitInfo.EMBER_COUNTER)): return
 	check(donor._counter_value(UnitInfo.EMBER_COUNTER) == 1 and witch._counter_value(&"fire_damage") == 1, "Witch converts exactly one donated Ember to permanent Fire damage")
 	check(alchemist._counter_value(&"Soul") == 1, "Paying an Ember does not reward Alchemist")
@@ -190,13 +191,12 @@ func test_scout_pikeman_spent_actions() -> void:
 	Match.map[2].side = Enum.side.P2
 	var base := Match.players[1].base_actions_remaining
 	check(Match.players[1].actions_remaining == base + 2, "Geography and Bash allowances stack")
-	for destination in [3, 2, 3]:
-		if not submit(scout, 0) or not take(TargetRef.hex(destination)): return
-	check(Match.players[1].base_actions_remaining == base - 3, "Three managed [A] moves spend exactly three ledger actions")
-	check(Match.players[1].actions_remaining == base - 2, "Only the still-bashing Pikeman's allowance remains")
-	check(scout.active and scout._counter_value(UnitInfo.STUN_COUNTER) == 0, "[A] movement pays no activity during the complete chain")
+	if not submit(scout, 0) or not take(TargetRef.unit(scout.iun)) or not take(TargetRef.hex(5)): return
+	check(Match.players[1].base_actions_remaining == base, "Scout spends no action")
+	check(Match.players[1].actions_remaining == base + 1, "Only the still-bashing Pikeman's allowance remains")
+	check(not scout.active and scout._counter_value(UnitInfo.STUN_COUNTER) == 1, "Scout pays self-Stun")
 	Action.return_to_hand(TargetRef.unit(pikeman.iun), TargetRef.unit(pikeman.iun))
-	check(Match.players[1].actions_remaining == base - 3, "Bash departure removes the remaining allowance without refunding spending")
+	check(Match.players[1].actions_remaining == base, "Bash departure removes the remaining allowance without refunding spending")
 	check(SynergyRules.player_action_bonus(2) == 0, "Neither friendly allowance leaks to the enemy player")
 
 ## Hunter may pay Cleric's activity Stun, but removing that counter and Resetting an enemy cannot activate either card before own End.
@@ -233,9 +233,9 @@ func test_cleric_counters_and_opposing_rogue() -> void:
 	Match.active_player = 2
 	var first_before := Match.players[1].base_actions_remaining
 	var second_before := Match.players[2].base_actions_remaining
-	if not submit(rogue, 0): return
+	if not submit(rogue, 0) or not take(TargetRef.unit(rogue.iun)): return
 	check(not choose(TargetRef.property(TargetRef.unit(rogue_friend.iun), UnitInfo.MAGICAL_COUNTER)), "Player two's Rogue cannot steal from its own friend")
 	if not take(TargetRef.property(TargetRef.unit(friend.iun), UnitInfo.MAGICAL_COUNTER)): return
 	check(friend._counter_value(UnitInfo.MAGICAL_COUNTER) == 0 and rogue._counter_value(UnitInfo.MAGICAL_COUNTER) == 1, "Opposing Rogue moves exactly the kind increased by Cleric")
 	check(rogue._counter_value(UnitInfo.PHYSICAL_COUNTER) == 0, "Magical transfer never becomes physical")
-	check(Match.players[2].base_actions_remaining == second_before - 1 and Match.players[1].base_actions_remaining == first_before, "The acting second player alone pays the command action")
+	check(Match.players[2].base_actions_remaining == second_before and not rogue.active and Match.players[1].base_actions_remaining == first_before, "The acting second player alone pays the command action")

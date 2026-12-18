@@ -186,11 +186,12 @@ func test_rogue_and_hunter() -> void:
 	var friend := plain(1, 2)
 	enemy._change_action_counter(&"Soul", 2)
 	var actor := TargetRef.unit(rogue.iun)
-	check(Match.rules_runner.submit(rogue.effects[0], actor), "Theft begins with the donor counter")
+	check(Match.rules_runner.submit(rogue.effects[0], actor) and choose(actor), "Theft begins with the donor counter")
 	check(not choose(TargetRef.property(TargetRef.unit(friend.iun), UnitInfo.STUN_COUNTER)), "Rogue cannot steal a friendly counter")
 	check(choose(TargetRef.property(TargetRef.unit(enemy.iun), &"Soul")), "Steal one enemy Soul")
-	check(rogue.active and rogue._counter_value(&"stun") == 0 and Match.players[1].actions_remaining == 19, "Theft pays only A")
+	check(not rogue.active and rogue._counter_value(&"stun") == 1 and Match.players[1].actions_remaining == 20, "Theft pays only S")
 	check(enemy._counter_value(&"Soul") == 1 and rogue._counter_value(&"Soul") == 1, "Rogue takes and gains one of the same kind")
+	rogue.active = true
 	var run := begin(rogue, 1)
 	run.current.choose(TargetRef.unit(rogue.iun))
 	run.current.choose(TargetRef.property(TargetRef.unit(rogue.iun), &"Soul"))
@@ -222,20 +223,23 @@ func test_witch_druid_and_warlock() -> void:
 	var friend := plain(1, 3)
 	friend._change_action_counter(UnitInfo.EMBER_COUNTER, 1)
 	var run := begin(witch, 2)
+	run.current.choose(TargetRef.unit(witch.iun))
 	var foe := plain(2, 2)
 	foe._change_action_counter(UnitInfo.EMBER_COUNTER, 1)
 	check(not run.current.choose(TargetRef.property(TargetRef.unit(foe.iun), UnitInfo.EMBER_COUNTER)), "Enemy Ember cannot pay")
 	run.current.choose(TargetRef.property(TargetRef.unit(friend.iun), UnitInfo.EMBER_COUNTER))
-	check(witch.active and witch.effects[2].is_action_free() and not Match.rules_runner.command_available(witch.effects[2], TargetRef.unit(witch.iun)), "Upgrade requires another friendly Ember without spending AS")
+	check(not witch.active and witch.effects[2].is_action_free() and not Match.rules_runner.command_available(witch.effects[2], TargetRef.unit(witch.iun)), "Upgrade requires another friendly Ember and self-Stun")
 	check(EffectText.selector_range(witch.effects[1].consequence.target) == 3, "Printed Fire range is three")
 	check(witch.effective_action_values(&"fire", [1, 3]) == [2, 3], "Witch buys permanent damage without range")
 	check(friend._counter_value(UnitInfo.EMBER_COUNTER) == 0, "Witch pays the friendly Ember")
 	fixture()
 	var druid := add(AdventurerCatalogue.red_squirrel_druid(1), 0)
-	druid._change_action_counter(&"Soul", 1)
+	druid._change_action_counter(&"Soul", 3)
 	run = begin(druid, 0)
+	run.current.choose(TargetRef.unit(druid.iun))
 	run.current.choose(TargetRef.property(TargetRef.unit(druid.iun), &"Soul"))
-	check(druid.active and druid.max_life == 3 and druid.actual_life == 2 and druid._counter_value(&"Soul") == 0, "Druid trades one Soul for maximum life only")
+	check(not run.current.choose_amount(4) and run.current.choose_amount(2), "Druid can spend a positive subset only")
+	check(not druid.active and druid.max_life == 4 and druid.actual_life == 2 and druid._counter_value(&"Soul") == 1, "Druid trades two Souls for maximum life only")
 	fixture()
 	var warlock := add(AdventurerCatalogue.rat_warlock(1), 0)
 	friend = plain(1, -1)
@@ -301,10 +305,10 @@ func test_alchemist() -> void:
 	Action.change_counter(TargetRef.unit(alchemist.iun), TargetRef.property(TargetRef.unit(friend.iun), UnitInfo.EMBER_COUNTER), 2)
 	check(alchemist._counter_value(&"Soul") == 2, "PROPERTY-targeted Ember addition shares the canonical occurrence")
 	var actor := TargetRef.unit(alchemist.iun)
-	enemy.actual_life = 1
-	check(Match.rules_runner.submit(alchemist.effects[0], actor) and choose(TargetRef.property(actor, &"Soul")) and choose(TargetRef.hex(2)), "Alchemist pays one Soul then targets Fire")
-	check(alchemist._counter_value(&"Soul") == 1 and Match.pending_attacks.is_empty() and enemy.t_state == Enum.t_state.DEFEATED, "One Soul resolves Fire immediately")
-	check(alchemist.active and Match.players[1].actions_remaining == 20, "Alchemist spends neither A nor S")
+	enemy.actual_life = 2
+	check(Match.rules_runner.submit(alchemist.effects[0], actor) and choose(actor) and choose(TargetRef.property(actor, &"Soul")) and Match.rules_runner.active.current.choose_amount(2) and choose(TargetRef.hex(2)), "Alchemist pays two Souls then targets Fire")
+	check(alchemist._counter_value(&"Soul") == 0 and Match.pending_attacks.is_empty() and enemy.t_state == Enum.t_state.DEFEATED, "Two Souls resolves Fire immediately")
+	check(not alchemist.active and Match.players[1].actions_remaining == 20, "Alchemist spends only S")
 
 ## Bard boosts both owners only at exact adjacency; Healer mends friends within two and never enemy recipients.
 func test_bard_and_healer() -> void:
@@ -363,7 +367,7 @@ func test_pirate_blacksmith_and_merchant() -> void:
 	var smith := add(AdventurerCatalogue.beaver_blacksmith(1), 2)
 	check(pirate.has_effective_flag(&"fast") and smith.has_effective_flag(&"fast") and smith.has_effective_flag(&"steady"), "Pirate/Blacksmith expose their native Bash passives")
 	pirate.active = false
-	check(Match.rules_runner.command_available(pirate.effects[0], TargetRef.unit(pirate.iun)), "Pirate [A] Walk remains available inactive")
+	check(not Match.rules_runner.command_available(pirate.effects[0], TargetRef.unit(pirate.iun)), "Pirate [S] Walk is unavailable inactive")
 	fixture()
 	var merchant := add(AdventurerCatalogue.guinea_pig_merchant(1), 0)
 	var friend := plain(1, 1)
@@ -415,17 +419,18 @@ func test_registration() -> void:
 ## Each printed movement profile uses its own range/payment, and Bard/Jester retain their opposite displacement directions.
 func test_printed_movement_and_displacement() -> void:
 	for factory in [AdventurerCatalogue.porcupine_barbarian, AdventurerCatalogue.jerboa_scout,
-			AdventurerCatalogue.rat_pirate, AdventurerCatalogue.lemming_healer]:
+			CardCatalogue.rat_thief, CardCatalogue.wild_grey_squirrel, AdventurerCatalogue.rat_pirate, AdventurerCatalogue.lemming_healer]:
 		fixture()
 		var unit := add(factory.call(1), 0)
 		var run := begin(unit, 0)
-		var tireless := unit.name in ["Jerboa Scout", "Rat Pirate"]
-		if not tireless: run.current.choose(TargetRef.unit(unit.iun))
-		var reach := 1 if unit.name == "Jerboa Scout" else 2
+		run.current.choose(TargetRef.unit(unit.iun))
+		if unit.name in ["Rat Thief", "Wild Grey Squirrel", "Jerboa Scout", "Rat Pirate"]:
+			check(unit.effects[0].is_action_free(), "Walk preserves an action for " + unit.name)
+		var reach := 3 if unit.name == "Jerboa Scout" else 2
 		check(not run.current.choose(TargetRef.hex(reach + 1)), "%s enforces printed reach" % unit.name)
 		run.current.choose(TargetRef.hex(reach))
 		check(unit.ihx == reach, "%s completes its printed Walk" % unit.name)
-		check(unit.active == tireless and unit._counter_value(UnitInfo.STUN_COUNTER) == (0 if tireless else 1), "%s uses its printed activity policy" % unit.name)
+		check(not unit.active and unit._counter_value(UnitInfo.STUN_COUNTER) == 1, "%s uses its printed activity policy" % unit.name)
 	fixture()
 	var witch := add(AdventurerCatalogue.dormouse_witch(1), 0)
 	plain(1, 1)

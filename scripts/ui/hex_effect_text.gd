@@ -66,6 +66,8 @@ static func effect_label(effect: Effect, unit: UnitInfo) -> String:
 	var label := "Ability"
 	if effect.consequence is Effect.ConsequencePhrase:
 		label = _phrase_label(effect.consequence, unit, effect.event != null)
+		if effect.event != null and effect.event.observed_action == &"life_increase" and effect.condition is Condition.EventPositive and effect.condition.key == &"maximum":
+			label = EffectText._modifiers(RuleNumber.new(&"maximum"), 0)
 		if effect.consequence.verb.name == &"double_counters": label = "-1 Soul: Double counters"
 		if effect.consequence.verb.name == &"grant_next_fire":
 			var resource := _paid_counter(effect.cost)
@@ -74,10 +76,13 @@ static func effect_label(effect: Effect, unit: UnitInfo) -> String:
 		label = _sequence_label(effect.consequence, unit)
 		if effect.cost is Effect.CostPhrase and effect.cost.verb.name == &"sacrifice":
 			label = "Sacrifice:" + label
-	if effect.event == null: return EffectText.with_cost_marker(effect, label)
+	if effect.event == null:
+		if effect.consequence is Effect.ConsequencePhrase and effect.consequence.has_sticker(ActionSticker.Kind.KINDLE):
+			label += " Kindle"
+		return EffectText.with_cost_marker(effect, label)
 	var event := effect.event.observed_action
 	if event == &"bash" and effect.event.stage == &"target":
-		if effect.event.target is Selectors.Self: return "Endure: " + label
+		if effect.event.target is Selectors.Self: return "Defend: " + label
 		return "Charge: " + label
 	if event == &"enter_and_control": return "Entry + control: " + label
 	if event == &"cannon_target": return "Cannon: " + label
@@ -129,8 +134,7 @@ static func _phrase_label(phrase: Effect.ConsequencePhrase, unit: UnitInfo, trig
 		&"grant_next_fire":
 			return "Pierce" if params[0] == &"pierce" else "Instant"
 		&"up_life":
-			if triggered: return EffectText.life_change(int(params[0]), int(params[1]), unit.player, 30)
-			return "Up life"
+			return EffectText.life_change(params[0], params[1], unit.player, 30)
 		&"grant_deployments":
 			return "%+d Deploy" % int(params[0])
 		&"grant_modifiers":
@@ -178,7 +182,7 @@ static func _numeric_label(phrase: Effect.ConsequencePhrase, unit: UnitInfo, tri
 		var reach := unit.effective_action_values(name, [0, radius + unit.ability_bonus(phrase.verb).y])[1]
 		return amount + symbol + EffectText.action_value(reach, radius)
 	if name in [&"shield", &"mshield"] and radius >= 0: return amount + symbol + str(radius)
-	if triggered and radius < 0 and name == &"mend" and amount == "1": return symbol
+	if name == &"mend": return EffectText.life_change(values[0], 0, unit.player, 30) + (" %d" % radius if radius > 0 else "")
 	if values.size() > 1 and name != &"fire" and (values[1] > 0 or radius >= 0):
 		return amount + symbol + EffectText.action_value(values[1], int(params[1]))
 	return amount + symbol

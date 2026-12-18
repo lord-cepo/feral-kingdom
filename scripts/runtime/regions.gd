@@ -1,6 +1,8 @@
 class_name RegionMap
 extends Node
 
+static var _geometry: Dictionary = {}
+
 const BOARD_X := 4
 const BOARD_Y := 3 
 
@@ -10,6 +12,7 @@ func _generate_hex_grid() -> void:
 	Match.map.assign(layout())
 
 ## Build and match setup share this detached board so editing never changes live control.
+## All identical layouts reuse the same integer geometry, never live cells or occupants.
 static func layout() -> Array[HexInfo]:
 	var tiles: Array[HexInfo] = []
 	var i: int = 0
@@ -23,7 +26,31 @@ static func layout() -> Array[HexInfo]:
 				kind[0], kind[1], kind[2]
 			))
 			i += 1
+	if _geometry.is_empty():
+		_geometry = _build_geometry(tiles)
+	for tile in tiles: tile.geometry = _geometry
 	return tiles
+
+## layout() builds ID-ordered rings and disks once for the fixed board. Distances
+## also serve directional comparisons and single-target membership checks.
+static func _build_geometry(tiles: Array[HexInfo]) -> Dictionary:
+	var rows := {}
+	for origin in tiles:
+		var distances := PackedInt32Array()
+		var rings: Array = []
+		var disks: Array = []
+		for tile in tiles:
+			var steps := DistanceSelector.hex_distance(origin.coordinate, tile.coordinate)
+			distances.append(steps)
+			while rings.size() <= steps:
+				rings.append([])
+				disks.append([])
+			rings[steps].append(tile.hex_id)
+		for tile in tiles:
+			for radius in range(distances[tile.hex_id], disks.size()):
+				disks[radius].append(tile.hex_id)
+		rows[origin.hex_id] = {"distances": distances, "rings": rings, "disks": disks}
+	return rows
 
 ## Maps one coordinate to its geographical region metadata; the generator calls this per tile without changing hex IDs.
 ## After excluding the left starting triangle, all remaining negative-x/positive-y cells form the same six-hex intermediate region.

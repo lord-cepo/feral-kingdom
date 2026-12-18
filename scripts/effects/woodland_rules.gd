@@ -14,16 +14,15 @@ static func life_cost(actual: int, maximum: int = 0) -> Effect.CostBundle:
 	return Effect.CostBundle.new([Collection.action_cost(), Effect.CostPhrase.new(Selectors.Self.new(),
 		Verbs.pay_life(actual, maximum), Selectors.Self.new())], true)
 
-## Explorer captures the actual positive current/max components and awards its own physical/magic counters independently.
+## Explorer captures only positive friendly maximum-life growth and adds that much permanent physical.
 static func grow_with_friends() -> Effect:
 	var event := Effect.EventPhrase.observe(&"life_increase", friends(), QuerySelector.new())
-	var physical := Effect.Verb.new(&"change_counter", Action.change_counter, Action.can_change_counter,
-		TargetRef.Kind.UNIT, TargetRef.Kind.PROPERTY, [RuleNumber.new(&"actual", "X")])
-	var magical := Effect.Verb.new(&"change_counter", Action.change_counter, Action.can_change_counter,
-		TargetRef.Kind.UNIT, TargetRef.Kind.PROPERTY, [RuleNumber.new(&"maximum", "Y")])
-	return Effect.on_event(event, Effect.ConsequenceSequence.new([
-		Effect.ConsequencePhrase.new(Selectors.Self.new(), physical, Selectors.PropertyOf.new(Selectors.Self.new(), UnitInfo.PHYSICAL_COUNTER), Effect.Phrase.TargetMode.ALL),
-		Effect.ConsequencePhrase.new(Selectors.Self.new(), magical, Selectors.PropertyOf.new(Selectors.Self.new(), UnitInfo.MAGICAL_COUNTER), Effect.Phrase.TargetMode.ALL)]))
+	var gain := Verbs.change_counter(1)
+	gain.user_params[0] = RuleNumber.new(&"maximum", "X")
+	var recipient := Selectors.PropertyOf.new(Selectors.Self.new(), UnitInfo.PHYSICAL_COUNTER)
+	var effect := Effect.on_event(event, SynergyRules.phrase(gain, recipient, true), Condition.EventPositive.new(&"maximum"))
+	effect.rule_text = "friend max Life increases by X: +X/+0"
+	return effect
 
 ## Doctor spends current life plus activity and chooses one friendly deployed recipient for +1 current/+1 maximum life.
 static func doctor_heal() -> Effect:
@@ -56,20 +55,20 @@ static func bomb_and_flee() -> Effect:
 	var response := Effect.on_event(event, Effect.ConsequenceSequence.new([
 		Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.bomb_throw(2, 0), Selectors.HexOf.new(Selectors.Self.new()), Effect.Phrase.TargetMode.ALL),
 		Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.flee(), Selectors.FleeDestinations.new())]))
-	response.rule_text = "This unit Endures: place a 2 Bomb on this unit's hex, then this unit Flees."
+	response.rule_text = "This unit defends: 2 Bomb here, then flee."
 	return response
 
 ## Sorcerer pays current/max life plus activity, then grants permanent Bow damage/range counters to one chosen friend.
 static func sorcerer_upgrade() -> Effect:
 	return Effect.new(life_cost(1, 1), null, Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.upgrade_bow(1, 1), friends()))
 
-## Wild Mouse spends neither an action nor Stun. It pays one extra action on the captured opponent's next turn and receives two Soul without self-Stun.
+## Wild Mouse pays self-Stun and grants the opponent a next-turn action for two Souls.
 static func borrow_souls() -> Effect:
 	var enemy := QuerySelector.new(TargetRef.Kind.PLAYER)
 	enemy.relative_owner = Enum.OPP
 	var cost := Effect.CostPhrase.new(Selectors.Self.new(), Verbs.pay_next_turn_action(), enemy)
 	return SynergyRules.command(SynergyRules.phrase(Verbs.change_counter(2),
-		Selectors.PropertyOf.new(Selectors.Self.new(), &"Soul"), true), 0, false, cost)
+		Selectors.PropertyOf.new(Selectors.Self.new(), &"Soul"), true), 1, false, cost)
 
 ## Soul-spending AC collects one Soul plus activity atomically; both Upgrade and Reset reuse this payment definition shape.
 static func soul_cost() -> Effect.CostBundle:
@@ -107,5 +106,5 @@ static func retaliate_on_bash() -> Effect:
 	var physical := Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.change_counter(1),
 		Selectors.PropertyOf.new(Selectors.Self.new(), UnitInfo.PHYSICAL_COUNTER), Effect.Phrase.TargetMode.ALL)
 	var effect := Effect.on_event(entered, Effect.ConsequenceSequence.new([stun, physical]))
-	effect.rule_text = "This unit Endures: 1 Stun to the attacker, then this unit gains +1/+0."
+	effect.rule_text = "This unit defends: 1 Stun to the attacker, then this unit gains +1/+0."
 	return effect

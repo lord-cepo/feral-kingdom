@@ -12,7 +12,7 @@ are signed physical/magical pairs. Ownership words refer to the source's owner.
 
 | Unit | Life | Deployment | Actions | Other effects |
 | --- | ---: | --- | --- | --- |
-| Red Squirrel Explorer | 2 | Starting, Front | Walk 2 | Any friendly deployed unit increases life by +X heart +Y: +X/+Y to this unit. Only positive components count. |
+| Red Squirrel Explorer | 2 | Starting, Front | Walk 2 | A deployed friend gains X maximum life → +X/+0. |
 | Red Squirrel Doctor | 4 | Intermediate, Front | Walk 2; [AS] -1 heart +0: +1 heart +1 to a friendly deployed unit | — |
 | Wild Red Squirrel | 1 | Intermediate | Walk 3 | Any friendly deployed unit's maximum life increases by X: X Instant Bow 2. |
 | Wild Beaver | 2 | Intermediate | 1 Piercing Fire 2; implicit Walk 1 | +0/+2; after Walk: Bomb 2 on its previous hex. |
@@ -20,7 +20,7 @@ are signed physical/magical pairs. Ownership words refer to the source's owner.
 | Wild Mole Rat | 1 | Starting, Intermediate | Implicit Walk 1 | +0/+2; an enemy Bashes this unit: Bomb 2 on this unit's hex; then Flee. |
 | Mouse Sorcerer | 2 | Starting | 2 Fire 2; [AS] -1 heart -1: permanent +1 Bow +1 to a friendly deployed unit; implicit Walk 1 | — |
 | Mouse Warrior | 3 | Starting | 2 Pull 2; implicit Walk 1 | An enemy Bashes this unit: Stun 1 to that exact enemy; then +1/+0 to this unit. |
-| Wild Mouse | 2 | Intermediate | [A] +1 action on the enemy player's next turn: +2 Soul; [AS] 1 Soul: 1 Upgrade 0 to a friendly unit's chosen ability; [AS] 1 Soul: Reset any unit; implicit Walk 1 | Soul starts at zero. |
+| Wild Mouse | 2 | Intermediate | [S] +1 action on the enemy player's next turn: +2 Soul; [AS] 1 Soul: 1 Upgrade 0 to a friendly unit's chosen ability; [AS] 1 Soul: Reset any unit; implicit Walk 1 | Soul starts at zero. |
 | Wild Guinea Pig | 2 | Intermediate | [AS] -1 heart +0: +0 heart +1 to itself; implicit Walk 1 | A friendly Wild unit hits: +1 heart +0 to this unit. |
 
 `SF/IF/SI` mean Starting+Front / Intermediate+Front / Starting+Intermediate.
@@ -44,8 +44,8 @@ ability; changing a name changes group eligibility immediately.
   already-paid consequence continues using its stable source identity. Health
   changes to a defeated unit never implicitly Revive it. A zero-maximum casualty
   must have a positive maximum restored before it can be Revived.
-- Wild Mouse's `[C]` gives the selected opposing player a one-shot action bonus at
-  that player's next Start. It consumes one current action but no self-Stun, then
+- Wild Mouse's `[S]` gives the selected opposing player a one-shot action bonus at
+  that player's next Start. It pays one self-Stun and no action, then
   grants two Soul. Resetting/defeating Mouse does not cancel the paid player bonus.
 - Upgrade chooses a unit, then one numeric activated ability. The grant belongs
   to that exact recipient/definition, not every ability sharing its action family.

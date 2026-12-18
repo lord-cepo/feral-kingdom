@@ -11,10 +11,10 @@ implemented definitions.
 | Unit | Life | Deployment | Actions | Triggers |
 | --- | --- | --- | --- | --- |
 | Wild Mara | 2 | Intermediate | Cannon 2, range 2; implicit Walk 1 | Friend is disabled: +1 Cannon +0 to itself. Enemy is disabled: +1 current life/+1 maximum life to itself. |
-| Wild Tamia | 2 | Starting | Walk 2; disable a non-hero friend in hand, then +1 deployment | — |
-| Wild Grey Squirrel | 1 | Starting/Intermediate | Walk 2 and [S] +1 Bow damage/+0 range to an adjacent friend until End | — |
+| Wild Tamia | 2 | Starting | Walk 2; [S] disable a non-hero friend in hand, then +1 deployment | — |
+| Wild Grey Squirrel | 1 | Starting/Intermediate | [S] Walk 2 and [S] +1 Bow damage/+0 range to an adjacent friend until End | — |
 
-Tamia's conversion pays ordinary self-Stun 1 and one action. Disable is the
+Tamia's conversion pays self-Stun 1 and no action. Disable is the
 first consequence, followed by its owner's deployment grant, not a custom
 atomic cost. Only a friendly undeployed non-hero is selectable; troops and
 temples qualify, heroes/deployed/defeated/enemy cards do not. Disable moves the
@@ -76,7 +76,7 @@ var support := Collection.grant_action_values(&"bow", [1, 0], adjacent, false, t
 | `CardCatalogue.starter_army()` / `all_units()` → three new factories | Append both-owner playable cards without reordering saved IDs; keep full catalogue discovery current. |
 | Mara → `WildRules.grow_on_disable(friendly)` | Observe the disabled target's relative owner and compose separate SELF consequences. |
 | `Verbs.upgrade_cannon()` → `Action.upgrade_cannon()` → `UnitInfo.add_cannon_counters()` | Award recipient-bound permanent Cannon properties; the shared effective-value query feeds preview and combat. |
-| Tamia → `WildRules.disable_for_deployment()` | Build normal activity cost and ordered Disable/resource consequences using existing verbs. |
+| Tamia → `WildRules.disable_for_deployment()` | Build a self-Stun payment and ordered Disable/resource consequences using existing verbs. |
 | Grey → `WildRules.prepare_bow()` → `Collection.grant_action_values()` | Build exact adjacency and the A sticker; existing Action/TimedGrant/End cleanup owns lifetime. |
 | `QuerySelector.excluded_type` → `matches()` | Enforce the non-hero restriction without guessing troop-only eligibility. |
 | `EffectText` / local action menu / hex labels | Show Cannon growth and [S] Bow support with neutral printed grants and magenta applied M/N values. |

@@ -25,7 +25,7 @@ static func lemming_wizard(owner: int) -> UnitInfo:
 	unit.effects.append(Collection.fire_DR(1, 3))
 	var gain := SynergyCatalogue.award_on(&"ember_added", UnitInfo.EMBER_COUNTER, 1, QuerySelector.new(),
 		other_friends(), null, Condition.EventPositive.new(&"amount"))
-	gain.rule_text = "One or more Embers are put on another friend: +1 Ember."
+	gain.rule_text = "One or more Embers are put on another friend: +1 Ember"
 	unit.trigger_effects.append(gain)
 	return unit
 
@@ -65,18 +65,18 @@ static func rat_hunter(owner: int) -> UnitInfo:
 	friendly_loaded.relative_owner = Enum.YOU
 	var declaration := Effect.EventPhrase.observe_attack_declaration(friendly_loaded)
 	var response := Effect.on_event(declaration, retreat)
-	response.rule_text = "A friend with a Projectile attacks: this unit Walks 2."
+	response.rule_text = "A friend with a Projectile attacks: [lb][rb] Walk 2."
 	unit.trigger_effects.append(response)
 	return unit
 
-## Deploy grants one Soul. Own Bash declarations grant the defender maximum life in Souls; positive X pays only Soul for Walk X followed by +X/+X through opposing End.
+## Deploy grants two Souls. Walk and the temporary boost share X paid after self-Stun. Charge still rewards defender maximum life.
 static func guinea_pig_berserker(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "guinea-pig-berserker", "Guinea Pig Berserker", 4,
 		[Enum.region.STARTING, Enum.region.FRONT])
 	SynergyRules.resource(unit, &"Soul")
 	var bash := Effect.EventPhrase.observe(&"bash", Selectors.Self.new(), QuerySelector.new(),
 		TargetRef.Kind.UNIT, TargetRef.Kind.UNIT, &"target")
-	unit.trigger_effects.append(SynergyRules.on_deploy(&"Soul", 1))
+	unit.trigger_effects.append(SynergyRules.on_deploy(&"Soul", 2))
 	var reward := SynergyRules.counter(&"Soul", 1)
 	reward.user_params[1] = RuleNumber.new(&"target_max_life")
 	var gain := Effect.on_event(bash, SynergyRules.phrase(reward, Selectors.Self.new(), true))
@@ -84,7 +84,7 @@ static func guinea_pig_berserker(owner: int) -> UnitInfo:
 	unit.trigger_effects.append(gain)
 	var cost := Effect.CostPhrase.new(Selectors.Self.new(), Verbs.decrement_choice(),
 		Selectors.PropertyOf.new(Selectors.Self.new(), &"Soul"))
-	var x := RuleNumber.paid_amount(0)
+	var x := RuleNumber.paid_amount(1)
 	var move := Verbs.movement(1, false, true)
 	move.user_params[0] = x
 	var boost := Verbs.grant_modifiers(1, 1, true, true)
@@ -94,7 +94,7 @@ static func guinea_pig_berserker(owner: int) -> UnitInfo:
 	var modifiers := SynergyRules.phrase(boost, Selectors.Self.new(), true)
 	walk.action_free = true
 	modifiers.action_free = true
-	unit.effects.append(Effect.new(Effect.CostBundle.new([cost]), null, Effect.ConsequenceSequence.new([walk, modifiers])))
+	unit.effects.append(Effect.new(Effect.CostBundle.new([Collection.action_cost(true), cost]), null, Effect.ConsequenceSequence.new([walk, modifiers])))
 	return unit
 
 ## Merchant retains ordinary vacancy, player-token and first-hero checks but may also deploy under enemy control.
@@ -106,7 +106,7 @@ static func mara_merchant(owner: int) -> UnitInfo:
 	unit.effects.append(Collection.shield_DR(2))
 	return unit
 
-## One positive counter from either adjacent owner pays for consecutive friendly and enemy hand Disable choices.
+## Self-Stun and one adjacent counter precede the two hand Disables, friendly first.
 static func beaver_engineer(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "beaver-engineer", "Beaver Engineer", 3, [Enum.region.STARTING, Enum.region.FRONT])
 	unit.effects.append(Collection.cannon_DR(1, 3))
@@ -117,7 +117,7 @@ static func beaver_engineer(owner: int) -> UnitInfo:
 	var hostile := SynergyRules.phrase(Verbs.disable(), enemy)
 	friendly.action_free = true
 	hostile.action_free = true
-	var disable := Effect.new(cost, null, Effect.ConsequenceSequence.new([friendly, hostile]))
+	var disable := Effect.new(Effect.CostBundle.new([Collection.action_cost(true), cost]), null, Effect.ConsequenceSequence.new([friendly, hostile]))
 	disable.condition = Condition.All.new([Condition.Matches.new(friendly.target), Condition.Matches.new(hostile.target)])
 	unit.effects.append(disable)
 	return unit

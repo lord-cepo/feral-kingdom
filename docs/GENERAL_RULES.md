@@ -207,7 +207,7 @@ some general object interfaces still need implementation.
 | White Wolf | While inactive, adjacent friendly units gain +1 Bow damage and +1 Bow range. | Source condition NOT Active; friendly adjacency selector; Bow parameter contribution. |
 | Pyromaniac Beetle | While deployed, +2 magical to itself. | Continuous Magical(+2); never repeatedly increment a counter. |
 | Ironhide Boar Pup | After each Hit by this unit, gain +1 physical and +1 magical. | Hit trigger with actor SELF; persistent counter grants to SELF. |
-| Red Squirrel King | [S] Fire 1 at range 3. When this unit uses Fire, restore 1 current life to itself, capped at max life. | Fire costs one self-Stun and no player action. The automatic Mend triggers at declaration, before resolution. Default Walk 1 costs [AS]. |
+| Red Squirrel King | [S] 1 Fire 3 with Kindle. [S] −X Ember grants +0/+X Life. | Surviving contact awards one Ember to the Fire user. Growth raises maximum life only. Default Walk 1 costs [AS]. |
 | Marching Giant | After its Move, lose 1 actual life. | Move-resolved trigger; one life-change consequence. |
 | Needle Peacock | After Wounding a unit, Stun that wounded unit for 1. | Wound trigger with actor SELF; Stun targets EVENT_TARGET. |
 | Tortoise Emperor | At your End, optionally Shield 1 all adjacent friendly units. | Phase trigger; optional costed phrase; friendly adjacency targets; ALL. |
@@ -300,7 +300,7 @@ for the Revive keyword itself.
   a target defeated by the wound. Copy does not remove that target's effect.
 - Rat Warrior gains one Soul counter on itself for each friendly Return. Soul
   persists until spent or Reset. Its conversion atomically pays two Soul and normal
-  activity, consumes one action, and grants one remaining deployment. An
+  self-Stun, preserves the player's actions, and grants one remaining deployment. An
   unaffordable payment spends nothing; a later consequence failure does not refund.
 - Rat Pikeman's physical contribution is X = your remaining deployments minus
   the opponent's. It may be negative; it is derived, never stored as counters and
@@ -453,7 +453,7 @@ Life-changing phrases use signed current-life delta, heart icon, signed maximum-
 
 ## Woodland additions (2026-10-24)
 
-Life-increase triggers count independently positive, applied current/max changes. Life costs may defeat the payer; paid consequences still resolve. Health gain never implicitly Revives a defeated unit. Zero maximum must be restored before Revive. Upgrade chooses a unit then its numeric activated ability, granting +M/+N to that exact ability until Reset. Flee is one free use of an existing Walk/Fly with normal routes and current range. Wild and species groups are case-insensitive substrings of the unit name, not flags or abilities. Bomb contact includes zero damage but excludes immunity. Wild Mouse pays one action without self-Stun to grant the enemy one next-turn action and gain two Soul; its AC abilities pay self-Stun and one Soul. All bundled resources are preflighted before mutation.
+Life-increase triggers count independently positive, applied current/max changes. Life costs may defeat the payer; paid consequences still resolve. Health gain never implicitly Revives a defeated unit. Zero maximum must be restored before Revive. Upgrade chooses a unit then its numeric activated ability, granting +M/+N to that exact ability until Reset. Flee is one free use of an existing Walk/Fly with normal routes and current range. Wild and species groups are case-insensitive substrings of the unit name, not flags or abilities. Bomb contact includes zero damage but excludes immunity. Wild Mouse pays self-Stun without an action to grant the enemy one next-turn action and gain two Soul; its AC abilities pay self-Stun and one Soul. All bundled resources are preflighted before mutation.
 
 See [WOODLAND_UNITS.md](WOODLAND_UNITS.md) for card wording, interactions, caller maps and focused regression coverage. Tests were added; running them requires a request ending in TEST.
 
@@ -479,8 +479,7 @@ interaction rulings, actual authoring APIs, caller maps and regression coverage.
 Wild Mara is a 2-life Intermediate Cannon 2/2 unit. Friendly Disable grants it
 permanent +1 Cannon damage; enemy Disable grants it +1 current/+1 maximum life.
 Ownership refers to the disabled card, not its actor. Wild Tamia converts one
-friendly non-hero hand card into +1 remaining deployment with normal activity
-and action costs. Wild Grey Squirrel gives one adjacent friend +1 Bow damage
+friendly non-hero hand card into +1 remaining deployment with [S]. Wild Grey Squirrel gives one adjacent friend +1 Bow damage
 until End with Action-free, still paying ordinary self-Stun. Permanent Cannon
 upgrades use stored counters, while Grey's bonus uses the existing captured
 TimedGrant lifetime. See [DISABLE_UNITS.md](DISABLE_UNITS.md) for exact eligibility,
@@ -535,6 +534,12 @@ See [FK-19](RULINGS.md#fk-19---target-hit-and-wound-rewards) for card interactio
 
 ### Card wording and combat roles
 
-Use Bash for either participant, Charge for the entering attacker and Endure for the defender. Bashing, Charging and Enduring last while the encounter is unresolved. The defender can refer to the attacker even when both share one hex.
+Use Bash for either participant, Charge for the entering attacker and Defend for the defender. Bashing, Charging and Defending last while the encounter is unresolved. The defender can refer to the attacker even when both share one hex.
 
-Fire declaration happens before resolution, including on an empty hex. Kindle (K) awards the Fire user one Ember when Fire makes contact and the recipient survives. Misses, immunity and lethal Fire give none. See [card wording](../skills/feral-card-wording/SKILL.md) and [the current roster](Card-effects-Jerboa-to-Wild-Tamia.md).
+Fire declaration happens before resolution, including on an empty hex. Kindle awards the Fire user one Ember when Fire makes contact and the recipient survives. Misses, immunity and lethal Fire give none. See [card wording](../skills/feral-card-wording/SKILL.md) and [the current roster](UNIT_BALANCE.txt).
+
+## Reading the unit roster
+
+[Unit balance](UNIT_BALANCE.txt) lists the printed values for both players. On the lower parchment buttons an omitted cost prefix means [AS]. Other prefixes stay visible. Life changes show signed current/maximum deltas before the heart. An omitted gain recipient is the source. Deploy as a trigger means this unit deploys.
+
+[FK-21](RULINGS.md#fk-21---balance-and-targets) covers payment, range and recipient examples.

@@ -177,7 +177,7 @@ func test_ammunition() -> void:
 		Action.reset_unit(unit_ref, unit_ref)
 		check(unit._counter_value(UnitInfo.PROJECTILE_COUNTER) == 0, "Reset clears ammo and does not manufacture Deploy")
 
-## Warrior observes friendly Hit once per victim. Wizard observes Reset of either side and pays Soul alone.
+## Warrior observes friendly Hit once per victim. Wizard observes Reset of either side and pays self-Stun and one Soul.
 func test_warrior_and_wizard() -> void:
 	fixture()
 	var warrior := add(SynergyCatalogue.grey_squirrel_warrior(1), 0)
@@ -194,9 +194,9 @@ func test_warrior_and_wizard() -> void:
 	Action.reset_unit(TargetRef.unit(enemy.iun), TargetRef.unit(warrior.iun))
 	check(wizard._counter_value(&"Soul") == 2, "Wizard observes friendly recipient regardless of Reset actor")
 	check(Match.rules_runner.submit(wizard.effects[0], TargetRef.unit(wizard.iun)) \
-		and choose(TargetRef.property(TargetRef.unit(wizard.iun), &"Soul")), "Wizard pays only one Soul")
+		and choose(TargetRef.unit(wizard.iun)) and choose(TargetRef.property(TargetRef.unit(wizard.iun), &"Soul")), "Wizard pays self-Stun and one Soul")
 	check(not choose(TargetRef.unit(enemy.iun)) and choose(TargetRef.unit(warrior.iun)), "Return uses exact adjacency rather than global friend range")
-	check(warrior.t_state == Enum.t_state.UNDEPLOYED and wizard._counter_value(&"Soul") == 1 and wizard.active and Match.players[1].actions_remaining == 20, "Wizard spends Soul and Returns the exact friend")
+	check(warrior.t_state == Enum.t_state.UNDEPLOYED and wizard._counter_value(&"Soul") == 1 and not wizard.active and Match.players[1].actions_remaining == 20, "Wizard spends Soul and Returns the exact friend")
 
 ## Guardian thresholds use physical totals and ownership globally; both exclude weak/enemy/off-board recipients and never write counters.
 func test_guardians() -> void:
@@ -399,7 +399,10 @@ func test_fire_contact_payoffs() -> void:
 	var soldier := add(SynergyCatalogue.jerboa_soldier(1), 1)
 	var enemy := plain(2, 2)
 	check(CombatResolver.declare_fire(TargetRef.unit(red.iun), TargetRef.hex(2), 1, true, false, true, true), "Red Mage resolves nonlethal Fire")
-	check(red._counter_value(UnitInfo.EMBER_COUNTER) == 1 and soldier._counter_value(UnitInfo.TEMP_MAGICAL_COUNTER) == 1, "Nonlethal Fire gives Ember and friendly Soldier Mshield")
+	contact(&"hit", soldier, enemy)
+	contact(&"hit", enemy, red)
+	check(enemy._counter_value(UnitInfo.TEMP_MAGICAL_COUNTER) == 0, "Enemy hitters receive no Mshield")
+	check(red._counter_value(UnitInfo.EMBER_COUNTER) == 1 and soldier._counter_value(UnitInfo.TEMP_MAGICAL_COUNTER) == 0 and red._counter_value(UnitInfo.TEMP_MAGICAL_COUNTER) == 1, "Nonlethal Fire gives Ember and the hitter Mshield")
 	check(enemy.actual_life == 8 and events.filter(func(e: EffectEvent) -> bool: return e.action == &"wound").is_empty(), "Nonlethal Fire is Hit without partial Wound")
 	var passive := Prop.new()
 	passive.name = &"obsidian"
@@ -408,14 +411,14 @@ func test_fire_contact_payoffs() -> void:
 	passive.target = Enum.p_target.UNIT
 	enemy.props.append(passive)
 	CombatResolver.declare_fire(TargetRef.unit(red.iun), TargetRef.hex(2), 1, true, false, true, true)
-	check(red._counter_value(UnitInfo.EMBER_COUNTER) == 0 and soldier._counter_value(UnitInfo.TEMP_MAGICAL_COUNTER) == 1, "Immune Fire consumes declared Ember but creates no contact payoff")
+	check(red._counter_value(UnitInfo.EMBER_COUNTER) == 0 and red._counter_value(UnitInfo.TEMP_MAGICAL_COUNTER) == 1, "Immune Fire consumes declared Ember but creates no contact payoff")
 	CombatResolver.declare_fire(TargetRef.unit(red.iun), TargetRef.hex(3), 1, true, false, true, true)
 	check(red._counter_value(UnitInfo.EMBER_COUNTER) == 0, "Empty-hex miss is not Hit without Wound")
 	enemy.props.erase(passive)
 	enemy.actual_life = 1
 	CombatResolver.declare_fire(TargetRef.unit(red.iun), TargetRef.hex(2), 1, true, true, true, true)
 	check(enemy.t_state == Enum.t_state.DEFEATED and red._counter_value(UnitInfo.EMBER_COUNTER) == 0, "Lethal Fire emits Wound and does not award failure Ember")
-	check(soldier._counter_value(UnitInfo.TEMP_MAGICAL_COUNTER) == 2, "Lethal friendly Fire still gives Soldier one contact reward")
+	check(red._counter_value(UnitInfo.TEMP_MAGICAL_COUNTER) == 2, "Lethal friendly Fire still gives the hitter one contact reward")
 	fixture()
 	var pyro := add(SynergyCatalogue.jerboa_pyromancer(1), 0)
 	var receiver := plain(1, 1)
@@ -434,7 +437,7 @@ func test_fire_contact_payoffs() -> void:
 	var queued: FireAttack = Match.pending_attacks.back()
 	Match.defeat(TargetRef.unit(fallen.iun))
 	CombatResolver.resolve_fire(queued)
-	check(soldier._counter_value(UnitInfo.TEMP_MAGICAL_COUNTER) == 1 and fallen._counter_value(UnitInfo.EMBER_COUNTER) == 0, "A fallen friend's queued Fire still rewards Soldier, while the defeated mage cannot capture a new self trigger")
+	check(soldier._counter_value(UnitInfo.TEMP_MAGICAL_COUNTER) == 0 and fallen._counter_value(UnitInfo.EMBER_COUNTER) == 0, "A fallen friend's queued Fire cannot reward Soldier, while the defeated mage cannot capture a new self trigger")
 
 ## Cannon publishes positive magical Wound to exact friendly recipients and preserves no-contact immunity exclusions.
 func test_cannon_contact_payoffs() -> void:
@@ -589,6 +592,11 @@ func test_pikeman_actions() -> void:
 	bash.defender_id = enemy.iun
 	bash.target_hex = 0
 	Match.bashes.append(bash)
+	bash.attacker_id = enemy.iun
+	bash.defender_id = pikeman.iun
+	check(pikeman.max_life == 2 and Match.players[1].actions_remaining == 20, "Defending grants no action")
+	bash.attacker_id = pikeman.iun
+	bash.defender_id = enemy.iun
 	check(Match.players[1].actions_remaining == 21 and Match.players[2].actions_remaining == 20, "Bashing Pikeman contributes one action only to its owner")
 	Match.players[1].actions_remaining -= 1
 	bash.resolved = true

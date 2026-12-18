@@ -1613,11 +1613,12 @@ func _on_parchment_closed() -> void:
 ## Life changes share current-heart-maximum notation and neutral numbers with detailed hover clauses.
 ## Upgrade rows reuse EffectText's damage/range-upgrade-radius notation instead of confusing the two deltas with reach.
 ## Grant rows share the hex summary's payment marker.
-## Show paid X reach symbolically and include the Soul spend on Jester actions.
+## ParchmentActions wraps these labels in the command payment. Preserve symbolic X before any resource is chosen.
 func _parchment_action_text(effect: Effect, unit: UnitInfo) -> String:
 	if effect == null: return "Action"
 	if effect.consequence is Effect.ConsequenceSequence:
 		var last: Effect.Phrase = effect.consequence.phrases.back()
+		if last.verb.name in [&"grant_modifiers", &"disable"]: return EffectText.describe_effect(effect, unit)
 		if last.verb.name == &"upgrade_ability": return EffectText._steps(effect.consequence, unit)
 		return "Action"
 	if not effect.consequence is Effect.ConsequencePhrase: return "Action"
@@ -1626,8 +1627,9 @@ func _parchment_action_text(effect: Effect, unit: UnitInfo) -> String:
 	var ctx := RuleContext.new(TargetRef.unit(unit.iun))
 	ctx.subject = ctx.source
 	var params := phrase.verb.bound_to(ctx).user_params
-	if name == &"grant_deployments" and effect.cost is Effect.CostBundle: return "-2 Soul → +1 deploy"
-	if name == &"up_life" and params.size() >= 2: return RuleText.life_change(int(params[0]), int(params[1]), unit.player, 24)
+	if name == &"grant_deployments": return "+%d deploy" % int(params[0])
+	if name == &"up_life" and params.size() >= 2: return RuleText.life_change(phrase.verb.user_params[0], phrase.verb.user_params[1], unit.player, 24)
+	if name == &"mend": return RuleText.life_change(params[0], 0, unit.player, 24) + " " + str(params[1])
 	if name == &"double_counters": return "-1 Soul: Double counters"
 	if name == &"reset": return "Reset"
 	if name == &"return_to_hand": return "return"
@@ -1658,7 +1660,8 @@ func _parchment_action_text(effect: Effect, unit: UnitInfo) -> String:
 			var printed_distance := int(phrase.verb.user_params[1]) if params.size() >= 2 and name != &"fire" else EffectText.selector_range(phrase.target)
 			reach = EffectText.action_value(distance, printed_distance)
 	elif params.size() >= 2 and typeof(params[1]) in [TYPE_INT, TYPE_FLOAT]: reach = str(params[1])
-	return "%s%s %s %s" % [amount, RuleText._qualifiers(phrase), icon, reach]
+	var keyword := " Kindle" if phrase.has_sticker(ActionSticker.Kind.KINDLE) else ""
+	return "%s%s %s %s%s" % [amount, RuleText._qualifiers(phrase), icon, reach, keyword]
 
 ## Parchment buttons and action/shortcut entry points share the authoritative, read-only command query with Match's loss check.
 ## Cost affordability and first-step target legality are checked without paying, previewing, or resolving consequences.

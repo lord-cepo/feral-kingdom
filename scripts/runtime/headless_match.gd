@@ -38,6 +38,7 @@ func restore_snapshot(snapshot: SimulationSnapshot, suffix: Array[Dictionary]) -
 
 ## Returns the next decision to the headless policy or replay driver after synchronous rules settle.
 ## A busy runner can offer a choice owned by either seat. An empty result means terminal or stalled.
+## Build one vacancy and control lookup only if a reserve can deploy. Preserve army and map order.
 func decision() -> Dictionary:
 	if Match.winner != 0 or Match.rules_runner.halted: return {}
 	var run := Match.rules_runner.active
@@ -45,16 +46,26 @@ func decision() -> Dictionary:
 		return _effect_decision(run)
 	if Match.rules_runner.busy() or Match.phase != Match.Phase.ACTION: return {}
 	var options: Array[Dictionary] = []
+	var player: Player = Match.players[Match.active_player]
+	var deployable := player.deployments_remaining > 0 and player.actions_remaining > 0
+	var must_deploy := deployable and Match.hero_deployment_required()
+	var cells: Dictionary
+	var prepared := false
 	for unit in Match.army:
 		if unit.player != Match.active_player: continue
 		if unit.t_state == Enum.t_state.UNDEPLOYED:
-			for tile in Match.map:
-				if Match.can_deploy(unit.iun, tile.hex_id):
+			if not deployable or not Match.reserve_eligible(unit, must_deploy): continue
+			if not prepared:
+				cells = Match.deployment_cells()
+				prepared = true
+			for tile: HexInfo in cells:
+				if Opening.permits(unit, tile, cells[tile]):
 					options.append({"kind": "deploy", "unit": unit.iun, "hex": tile.hex_id})
 		elif unit.t_state == Enum.t_state.DEPLOYED:
+			var source := TargetRef.unit(unit.iun)
 			for slot in unit.effects.size():
 				var effect: Effect = unit.effects[slot]
-				if Match.rules_runner.command_available(effect, TargetRef.unit(unit.iun)):
+				if Match.rules_runner.command_available(effect, source):
 					options.append({"kind": "effect", "unit": unit.iun, "slot": slot})
 	if options.is_empty():
 		Match._check_no_legal_actions()
@@ -114,6 +125,7 @@ func _sample_decision(rng: RandomNumberGenerator) -> Dictionary:
 
 
 ## Builds the exact pending picker for decision(), using the same source-owner convention as network authorization.
+## Encode ability sort keys once per picker, keeping the replay order deterministic.
 func _effect_decision(run: EffectExecution) -> Dictionary:
 	var owner := Match.owner_of(run.source)
 	if owner not in [1, 2]: return {}
@@ -132,8 +144,10 @@ func _effect_decision(run: EffectExecution) -> Dictionary:
 					has_ability = has_ability or str(ref.get("key", "")).begins_with("ability:")
 					options.append({"kind": "choose", "ref": ref})
 				if has_ability:
+					var keys := {}
+					for option in options: keys[option] = JSON.stringify(option)
 					options.sort_custom(func(left: Dictionary, right: Dictionary) -> bool:
-						return JSON.stringify(left) < JSON.stringify(right))
+						return keys[left] < keys[right])
 			PhraseExecution.Status.AMOUNT:
 				for amount in range(1, phrase.amount_max + 1):
 					options.append({"kind": "amount", "amount": amount})

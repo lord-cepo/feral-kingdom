@@ -132,22 +132,23 @@ func test_dormouse_bard() -> void:
 	if second != null: second.confirm(true)
 	check(choose(own) and bard.ihx == 3, "The Bard remains an eligible relocation subject")
 
-## The Jester must choose Flee before impact and can repeat in the same turn without spending its Deploy Soul.
-## The Jester doubles stored counters on either side while excluding itself and leaving activity untouched.
+## Doubling requires an adjacent unit and payment. Attacks no longer open Flee choices.
+## Jester pays self-Stun and one Soul for an adjacent unit of either side.
 func test_guinea_pig_jester() -> void:
 	for owner in [1, 2]:
 		fixture()
 		var caster := add(FrontierRecruits.guinea_pig_jester(1), 0)
-		var victim := plain(owner, 5)
+		var victim := plain(owner, 1)
+		var remote := plain(owner, 5)
 		var source := TargetRef.unit(caster.iun)
 		victim._change_action_counter(UnitInfo.STUN_COUNTER, 2)
 		victim._change_action_counter(UnitInfo.PHYSICAL_COUNTER, -1)
 		victim._change_action_counter(UnitInfo.SHIELD_COUNTER, 1)
 		check(not Match.rules_runner.command_available(caster.effects[1], source), "Doubling needs one Soul")
 		Match.action_event.emit(EffectEvent.new(&"deploy", source, TargetRef.hex(0)))
-		check(play(caster, 1) and choose(TargetRef.property(source, &"Soul")) and not choose(source) and choose(TargetRef.unit(victim.iun)), "Only another unit can receive doubling")
+		check(play(caster, 1) and choose(source) and choose(TargetRef.property(source, &"Soul")) and not choose(source) and not choose(TargetRef.unit(remote.iun)) and choose(TargetRef.unit(victim.iun)), "Only another unit can receive doubling")
 		check(victim._counter_value(UnitInfo.STUN_COUNTER) == 4 and victim._counter_value(UnitInfo.PHYSICAL_COUNTER) == -2 and victim._counter_value(UnitInfo.SHIELD_COUNTER) == 2, "All stored signed counters double together")
-		check(caster.active and caster._counter_value(&"Soul") == 0 and Match.players[1].actions_remaining == 20, "Only one Soul is spent")
+		check(not caster.active and caster._counter_value(&"Soul") == 0 and Match.players[1].actions_remaining == 20, "Self-Stun and one Soul are spent")
 	for family in [&"bow", &"fire", &"cannon", &"bash"]:
 		fixture()
 		var attacker := plain(1, 0)
@@ -165,16 +166,7 @@ func test_guinea_pig_jester() -> void:
 			&"fire": declared = CombatResolver.declare_fire(actor, aim, 9, true, false)
 			&"cannon": declared = CombatResolver.declare_cannon(actor, TargetRef.hex(3), 9, 3, true, false)
 			&"bash": declared = CombatResolver.move_unit(actor, aim, 2, false)
-		var response := Match.rules_runner.active
-		check(declared and response != null and response.status == EffectExecution.Status.CONSEQUENCE and jester.actual_life == 2,
-			"Jester can answer %s before it takes damage" % family)
-		check(not choose(TargetRef.hex(5)) and choose(TargetRef.hex(4)), "Jester flees at most two steps")
-		check(jester.ihx == 4 and jester.actual_life == 2 and jester._counter_value(&"Soul") == 1,
-			"The Jester escapes the original victim or Cannon line")
-		check(not Match.rules_runner.busy() and Match.bashes.is_empty(), "The reaction releases impact or cancels its original Bash")
-		Action.decrement(own, TargetRef.property(own, &"Soul"), 1)
-		CombatResolver.declare_bow(actor, TargetRef.hex(4), 1, 5, false, false)
-		check(choose(TargetRef.hex(5)) and jester._counter_value(&"Soul") == 0, "Jester flees again without a Soul")
+		check(declared and not Match.rules_runner.busy(), "Jester has no Flee response to %s" % family)
 
 ## Cleric's implicit Walk and friendly Mshield support repeated two-Shield gains after physical contact only.
 func test_hedgehog_cleric() -> void:
@@ -245,14 +237,15 @@ func test_lemming_monk() -> void:
 	var monk := add(FrontierRecruits.lemming_monk(1), 0)
 	var donor := plain(1, 1)
 	var distant := plain(1, 3)
-	var hero := plain(2, 5)
+	var hero := plain(2, 2)
+	var remote := plain(2, 5)
 	hero.type = Enum.type.HERO
 	for unit in [donor, distant, hero]: unit._change_action_counter(UnitInfo.STUN_COUNTER, 1 if unit != hero else 4)
 	var owner := Match.players[1]
 	var tokens: int = owner.actions_remaining
 	check(play(monk, 1) and choose(TargetRef.unit(monk.iun)) and not choose(TargetRef.property(TargetRef.unit(distant.iun), UnitInfo.STUN_COUNTER)) \
 		and choose(TargetRef.property(TargetRef.unit(donor.iun), UnitInfo.STUN_COUNTER)), "Only an adjacent friend's positive Stun can pay")
-	check(not choose(TargetRef.unit(donor.iun)) and choose(TargetRef.unit(hero.iun)), "Only a deployed enemy receives the transferred Stun")
+	check(not choose(TargetRef.unit(remote.iun)) and not choose(TargetRef.unit(donor.iun)) and choose(TargetRef.unit(hero.iun)), "Only a deployed enemy receives the transferred Stun")
 	check(donor._counter_value(UnitInfo.STUN_COUNTER) == 0 and hero._counter_value(UnitInfo.STUN_COUNTER) == 5 \
 		and hero.active and not monk.active and owner.actions_remaining == tokens + 1,
 		"The free raw-counter transfer crosses five Stun without altering activity")
@@ -278,12 +271,12 @@ func test_mara_witch() -> void:
 	check(recipient._counter_value(UnitInfo.EMBER_COUNTER) == 2 and Match.players[1].actions_remaining == tokens,
 		"Ash Offering grants two stored Ember without an action token")
 
-## Otter pays one actual Shield and can load any adjacent friend, even without an ammunition action.
+## Otter pays one actual Shield and can load any friend within two, even without an ammunition action.
 func test_otter_blacksmith() -> void:
 	fixture()
 	var otter := add(FrontierRecruits.otter_blacksmith(1), 0)
-	var ally := plain(1, 1)
-	var enemy := plain(2, 2)
+	var ally := plain(1, 2)
+	var enemy := plain(2, 1)
 	var distant := plain(1, 3)
 	var own := TargetRef.unit(otter.iun)
 	otter._change_action_counter(UnitInfo.PHYSICAL_COUNTER, 3)
@@ -449,23 +442,21 @@ func test_berserker() -> void:
 	declaration(&"bash", enemy, self_ref)
 	check(berserker._counter_value(&"Soul") == 0, "Defending does not award Soul")
 	Match.action_event.emit(EffectEvent.new(&"deploy", self_ref, TargetRef.hex(0)))
-	check(berserker._counter_value(&"Soul") == 1, "Own Deploy grants one Soul")
+	check(berserker._counter_value(&"Soul") == 2, "Own Deploy grants two Souls")
 	enemy.actual_life = 1
 	Match.action_event.emit(EffectEvent.new(&"bash", self_ref, TargetRef.unit(enemy.iun), {"target_max_life": enemy.max_life}, &"target"))
-	check(berserker._counter_value(&"Soul") == 1 + enemy.max_life, "Bash uses maximum life even against a wounded defender")
-	berserker._change_action_counter(&"Soul", 1 - enemy.max_life)
-	check(play(berserker, 0) and choose(TargetRef.property(self_ref, &"Soul")), "Berserker selects its own Soul balance")
+	check(berserker._counter_value(&"Soul") == 2 + enemy.max_life, "Bash uses maximum life even against a wounded defender")
+	berserker._change_action_counter(&"Soul", -enemy.max_life)
+	check(play(berserker, 0) and choose(self_ref) and choose(TargetRef.property(self_ref, &"Soul")), "Berserker selects its own Soul balance")
 	var payment := Match.rules_runner.active.current
 	check(not payment.choose_amount(3) and payment.choose_amount(2), "X cannot exceed the stored balance")
 	check(not choose(TargetRef.hex(3)) and choose(TargetRef.hex(2)), "Paid X governs the walk distance")
-	check(berserker.ihx == 2 and berserker.active and berserker._counter_value(&"Soul") == 0, "The walk spends only the selected Souls")
+	check(berserker.ihx == 2 and not berserker.active and berserker._counter_value(&"Soul") == 0, "The walk spends self-Stun and the selected Souls")
 	check(berserker.timed_grants.size() == 1 and berserker.timed_grants[0].parameters == [2, 2], "Paid X grants both timed modifier components")
 	SynergyActions.add_counter(self_ref, self_ref, &"Soul", 2)
-	check(play(berserker, 0) and choose(TargetRef.property(self_ref, &"Soul")), "Another payment can buy the same X")
-	check(Match.rules_runner.active.current.choose_amount(2) and choose(TargetRef.hex(0)), "The second paid walk also resolves")
-	check(berserker.timed_grants.size() == 2, "Separate paid modifier awards stack even at the same X")
+	check(not play(berserker, 0), "Cannot repeat while inactive")
 	Match.expire_timed_grants(1, Match.turn_number)
-	check(berserker.timed_grants.size() == 2, "Own End does not remove either bonus")
+	check(berserker.timed_grants.size() == 1, "Own End does not remove the bonus")
 	Match.expire_timed_grants(2, Match.turn_number + 1)
 	check(berserker.timed_grants.is_empty(), "Enemy End removes the bonus")
 
@@ -507,20 +498,20 @@ func test_engineer() -> void:
 	donor.ihx = 4
 	opponent._change_action_counter(UnitInfo.STUN_COUNTER, 1)
 	var token_count := Match.players[1].actions_remaining
-	check(play(engineer, 1), "Both hands have a legal Disable target")
+	check(play(engineer, 1) and choose(TargetRef.unit(engineer.iun)), "Both hands have a legal Disable target")
 	check(not choose(TargetRef.property(TargetRef.unit(distant.iun), &"Soul")) and not choose(TargetRef.property(TargetRef.unit(donor.iun), &"Soul")), "Neither distant unit can pay")
 	check(choose(TargetRef.property(TargetRef.unit(opponent.iun), UnitInfo.STUN_COUNTER)), "Adjacent opposing Stun can pay")
 	check(not choose(TargetRef.unit(enemy_hand.iun)) and choose(TargetRef.unit(hand.iun)), "First Disable accepts only a friend in hand")
 	check(not choose(TargetRef.unit(opponent.iun)) and choose(TargetRef.unit(enemy_hand.iun)), "Second Disable requires an opponent in hand")
 	check(hand.t_state == Enum.t_state.DEFEATED and enemy_hand.t_state == Enum.t_state.DEFEATED and opponent._counter_value(UnitInfo.STUN_COUNTER) == 0 and opponent._counter_value(&"Soul") == 2, "Only the selected counter pays for both Disables")
-	check(engineer.active and Match.players[1].actions_remaining == token_count, "Counter-only command pays no activity or action")
+	check(not engineer.active and Match.players[1].actions_remaining == token_count, "Engineer pays self-Stun without an action")
 	fixture()
 	engineer = add(FrontierCatalogue.beaver_engineer(1), 0)
 	donor = plain(1, 1)
 	donor._change_action_counter(&"Soul", 2)
 	plain(1, -1)
 	plain(2, -1)
-	check(play(engineer, 1) and choose(TargetRef.property(TargetRef.unit(donor.iun), &"Soul")) and donor._counter_value(&"Soul") == 1, "An adjacent friend can pay exactly one Soul")
+	check(play(engineer, 1) and choose(TargetRef.unit(engineer.iun)) and choose(TargetRef.property(TargetRef.unit(donor.iun), &"Soul")) and donor._counter_value(&"Soul") == 1, "An adjacent friend can pay exactly one Soul")
 
 ## Crossbowman needs its own ammo for Bow, loads on its own Deploy and gains Bow damage on its own Hit.
 func test_crossbowman() -> void:

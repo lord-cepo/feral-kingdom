@@ -51,7 +51,7 @@ func _check_pack(key: String) -> void:
 		var source_path := source_folder + relative if has_source_folder else ""
 		_check_frame(key + "/" + relative, manifest.frames[relative], sheet, pack, pack.views.get(relative), source_path)
 
-## Each appearance uses one scale for both owners, from cropped idle through movement.
+## The catalogue sweep checks the idle crop and the standing height for stationary and travelling figures.
 func _check_board_height(key: String, pack: Dictionary) -> void:
 	var original: AtlasTexture = pack.idle
 	var box: Rect2 = pack.bounds[original.get_instance_id()]
@@ -65,7 +65,8 @@ func _check_board_height(key: String, pack: Dictionary) -> void:
 		Match.army.append(unit)
 		var figure := BoardCharacter.new()
 		figure.setup(unit.iun, seat == 2)
-		check(is_equal_approx(figure.scale.y * box.size.y, BoardCharacter.BOARD_HEIGHT), "Visible height: " + key)
+		var standing: Rect2 = pack.bounds[pack.facings[0].get_instance_id()]
+		check(is_equal_approx(figure.scale.y * standing.size.y, BoardCharacter.BOARD_HEIGHT), "Standing height: " + key)
 		check(is_equal_approx(figure.scale.x, figure.scale.y), "Uniform scale: " + key)
 		var foot := figure._frame_foot_level(figure.texture)
 		check(is_equal_approx((figure.offset.y + foot) * figure.scale.y, BoardCharacter.BOARD_FEET), "Common baseline: " + key)

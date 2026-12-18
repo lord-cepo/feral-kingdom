@@ -3,7 +3,14 @@ extends RefCounted
 
 # fixed attibutes
 var hex_id: int
-var coordinate: Vector2i
+# RegionMap attaches the shared fixed layout after construction. Invalidate all
+# origin rows together if a custom scenario changes even one destination.
+var geometry: Dictionary = {}
+var coordinate: Vector2i:
+	set(value):
+		if coordinate != value:
+			geometry.clear()
+			coordinate = value
 var region: Enum.region
 var side := Enum.side.NONE
 var region_count: int

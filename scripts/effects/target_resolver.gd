@@ -19,6 +19,8 @@ static func any_matching(selector: Selector, expected_kind: int, ctx: RuleContex
 
 ## Returns current matching identities without mutation. PhraseExecution supplies selected
 ## when revalidating one actor or target; the selector can then answer a native membership query.
+## DistanceSelector emits unique valid hex IDs in map order, so an unconverted
+## picker can transfer that fresh array directly without rechecking or sorting it.
 static func resolve(selector: Selector, expected_kind: int, ctx: RuleContext, selected: TargetRef = null) -> Result:
 	var result := Result.new()
 	if selector == null:
@@ -33,6 +35,9 @@ static func resolve(selector: Selector, expected_kind: int, ctx: RuleContext, se
 		return result
 	if selected != null:
 		_resolve_selected(selector, expected_kind, native_kind, ctx, selected, result)
+		return result
+	if expected_kind == TargetRef.Kind.HEX and selector.get_script() == DistanceSelector:
+		result.candidates = selector.resolve(ctx)
 		return result
 	for ref in selector.resolve(ctx):
 		if ref == null or ref.kind != native_kind:

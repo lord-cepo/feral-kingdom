@@ -11,8 +11,8 @@ troop without printed Walk/Fly receives the existing implicit Walk 1.
 
 | Unit | Life | Regions | Actions | Triggers/state |
 | --- | --- | --- | --- | --- |
-| Wild Marmot | 2 | S | [S] Walk 1. [] Return an adjacent friend: +2 Mshield | Adjacency is exactly distance 1, not the same hex. |
-| Wild Jerboa | 1 | I | [S] Pull 1, range 2 | When this unit Endures, Return that exact attacker. |
+| Wild Marmot | 2 | S | [S] Walk 1. [AS] Return an adjacent friend: +2 Mshield to another friend | Adjacency is exactly distance 1, not the same hex. |
+| Wild Jerboa | 1 | I | [AS] Pull 1, range 2 | When this unit defends, Return that exact attacker. |
 | Wild Dormouse | 2 | F | Bow 2, range 2 | On own Deploy, Return one unit at exactly distance 1, of either owner. |
 | Wild Chinchilla | 1 | SI | Fire 2, range 2 | On own Deploy, +1 remaining deployment. On own Die, you may Return a deployed friendly unit, then deploy this unit at full current maximum health on that card's former hex. |
 | Wild Lemming | 2 | oI | Instant Fire 1 against a deployed enemy, unlimited range | [S] -X Embers from another friend: +X Embers to this unit. |

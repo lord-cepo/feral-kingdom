@@ -63,10 +63,21 @@ static func command(consequence: Effect.ConsequencePhrase, stun: int = 1, action
 	effect.cost_label = StringName(("A" if action else "") + (str(stun) if stun > 1 else "") + ("S" if stun > 0 else ""))
 	return effect
 
-## A stored-counter spend chooses the exact existing PROPERTY before command() preflights it with activity.
+## Fixed costs use a named counter on SELF. Variable commands below bind the second payment after self-Stun.
 static func spend(key: StringName, amount: int) -> Effect.CostPhrase:
 	return Effect.CostPhrase.new(Selectors.Self.new(), Verbs.decrement(amount),
 		Selectors.PropertyOf.new(Selectors.Self.new(), key))
+
+## Alchemist, Druid and King choose positive X from their own balance. The execution binds X after both costs commit.
+static func spend_x(key: StringName, consequence: Effect.ConsequencePhrase, parameter: int) -> Effect:
+	var payment := Effect.CostPhrase.new(Selectors.Self.new(), Verbs.decrement_choice(),
+		Selectors.PropertyOf.new(Selectors.Self.new(), key))
+	consequence.verb.user_params[parameter] = RuleNumber.paid_amount(1)
+	return command(consequence, 1, false, payment)
+
+## Druid and King raise only maximum life, leaving current life unchanged.
+static func grow_maximum(key: StringName) -> Effect:
+	return spend_x(key, phrase(Verbs.up_life(0, 1), Selectors.Self.new(), true), 1)
 
 ## Captures one observed UNIT-to-UNIT event; callers choose SELF/friendly participants and an optional historical guard.
 static func observe(action: StringName, actors: Selector, targets: Selector,

@@ -72,14 +72,15 @@ func _resolve_targets(selected: TargetRef = null) -> Array[TargetRef]:
 	query_verb = phrase.verb
 	var result := TargetResolver.resolve(phrase.target, phrase.verb.target_kind, self, selected)
 	error = result.error
-	if not error.is_empty(): return []
+	if not error.is_empty() or result.candidates.is_empty(): return []
 	var bound := phrase.verb.bound_to(self)
 	if selected != null:
-		return result.candidates if not result.candidates.is_empty() and bound.can_apply(subject, selected) else []
+		return result.candidates if bound.can_apply(subject, selected) else []
 	return bound.filter_targets(subject, result.candidates)
 
 ## Begin and accepted choices call this to offer a picker, commit ALL, or
 ## resolve a fixed target for a player command or opted-in payment bundle.
+## Immediate commits consume this fresh legal list before any signal or input.
 func _refresh() -> void:
 	if subject == null:
 		candidates = _resolve_subjects()
@@ -96,10 +97,10 @@ func _refresh() -> void:
 		_fail(error)
 		return
 	status = Status.TARGET
-	if phrase.target_mode == Effect.Phrase.TargetMode.ALL: _commit()
+	if phrase.target_mode == Effect.Phrase.TargetMode.ALL: _commit(true)
 	elif candidates.size() == 1 and _auto_select_target():
 		targets = [candidates[0]]
-		_commit()
+		_commit(true)
 	else: changed.emit()
 
 ## Returns true for an explicitly bound unit or its named property. Queries
@@ -147,21 +148,22 @@ func choose_amount(value: int) -> bool:
 
 ## Freezes/revalidates identities, asks X for a variable decrement, then mutates once or records a cost preview; choose/ALL call this.
 ## Numeric choices and historical target hexes belong to this execution; cost previews retain them without paying or moving the recipient.
-## ALL rebuilds the legal batch, while CHOOSE_ONE revalidates only the retained target against the live selector and verb.
-func _commit() -> bool:
+## Only synchronous _refresh may reuse its picker. After input recheck live identities.
+## Execution still calls _still_legal after notifications and between batch mutations.
+func _commit(fresh_picker := false) -> bool:
 	if status != Status.TARGET: return false
 	if effect_execution == null or not effect_execution.source.valid():
 		_fail("The effect source is no longer available.")
 		return false
-	if subject == null or _resolve_subjects(subject).is_empty():
+	if not fresh_picker and (subject == null or _resolve_subjects(subject).is_empty()):
 		_fail(error)
 		return false
 	if phrase.target_mode == Effect.Phrase.TargetMode.ALL:
-		targets = _resolve_targets()
+		targets = candidates if fresh_picker else _resolve_targets()
 		if not error.is_empty() or targets.is_empty():
 			_fail(error)
 			return false
-	elif targets.size() != 1 or _resolve_targets(targets[0]).is_empty():
+	elif targets.size() != 1 or (not fresh_picker and _resolve_targets(targets[0]).is_empty()):
 		_fail("The chosen target is no longer legal." if error.is_empty() else error)
 		return false
 	if phrase is Effect.CostPhrase and (targets.size() != 1 or not phrase.verb.atomic_cost):

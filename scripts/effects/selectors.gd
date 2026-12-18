@@ -9,8 +9,12 @@ class Reference extends Selector:
 		anchor = value
 	## Reads SELF, phrase SUBJECT, recipient, or captured event participant; unavailable bindings return null.
 	func get_ref(ctx: RuleContext) -> TargetRef:
+		return lookup(anchor, ctx)
+
+	## DistanceSelector reads anchors directly during a scan without allocating a selector.
+	static func lookup(binding: Anchor, ctx: RuleContext) -> TargetRef:
 		if ctx == null or ctx.source == null: return null
-		match anchor:
+		match binding:
 			Anchor.SELF: return ctx.source
 			Anchor.SUBJECT: return ctx.subject
 			Anchor.EVENT_SUBJECT:

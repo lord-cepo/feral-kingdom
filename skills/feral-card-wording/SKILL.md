@@ -22,7 +22,7 @@ Write rules, documentation, code and comments in English. Compare the edited car
 | --- | --- | --- |
 | Either participant | Bashes | Bashing |
 | Attacker | Charges | Charging |
-| Defender | Endures | Enduring |
+| Defender | Defends | Defending |
 
 Charge and Endure describe opposite roles in one Bash. Keep the entering unit as event subject and the defender as event recipient. Use the role of the unit named in the sentence. Example: This unit Endures: Return the attacker. For an aura use Adjacent Bashing friends have +2/+0.
 
@@ -34,6 +34,6 @@ For an enemy entering and taking control, name that enemy. Control changes alone
 
 - Put costs before a colon. [AS] spends an action and pays self-Stun 1. [A] spends only an action. [S] pays only self-Stun. [3S] pays three self-Stun. [A2S] pays an action and two self-Stun. [] pays only the written cost. Self-Stun makes the unit inactive. Give no command marker to automatic triggers.
 - Print gains with + and payments or removals with -. Identify the donor. Use positive X for a chosen payment and retain its paid value. Define calculated X and the capture time, such as current life immediately before Sacrifice.
-- Omit ordinary [AS] Walk 1 from descriptions while keeping it playable. Show every exception. Use amount, stickers, action, reach in that order. F means Instant, P means Pierce and K means Kindle. When Fire hits a survivor, Kindle gives its user +1 Ember. A miss, immunity or defeat grants none.
-- Use action icons in the game, including Shield and Mshield. Use words in editable lists. Life shows current then maximum. Physical precedes magical in +X/+Y. Bow, Cannon and Upgrade pairs give damage then range. Keep a separate recipient radius.
+- Omit ordinary [AS] Walk 1 from descriptions while keeping it playable. Show every exception. Use amount, stickers, action, reach in that order. F means Instant, P means Pierce and Kindle appears on its own line. When Fire hits a survivor, Kindle gives its user +1 Ember. A miss, immunity or defeat grants none.
+- Use action icons in the game, including Shield and Mshield. Use words in editable lists. Life shows signed current/maximum before the heart. Omit “to itself” for implicit gains. Only parchment action buttons suppress the standard [AS] prefix. Physical precedes magical in +X/+Y. Bow, Cannon and Upgrade pairs give damage then range. Keep a separate recipient radius.
 - Use then for sequential steps and you may for an optional decision. State duration, once-per-turn limits and conditions explicitly. Verify each printed line against the live deckbuilder, the compact label and payment behavior.

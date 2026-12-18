@@ -4,7 +4,6 @@ extends RefCounted
 
 const STICKERS := {
 	"F": "Instant",
-	"K": "Kindle - if Fire hits and the unit survives, the Fire user gains one Ember.",
 	"P": "Pierce ignores defense modifiers",
 	"A": "spends one action",
 }
@@ -24,7 +23,8 @@ const ENTRIES := {
 	"another": "Another unit excludes this unit.",
 	"there": "There refers to the previously named hex.",
 	"charge": "Charge - enter a Bash as the attacker.",
-	"endure": "Endure - enter a Bash as the defender.",
+	"defend": "Defend - enter a Bash as the defender.",
+	"kindle": "Kindle - if Fire hits a survivor, the Fire user gains one Ember.",
 	"3s": "[3S] makes this unit inactive and adds three Stun without spending an action.",
 	"friendly": "Friendly — belongs to you. Defaults to deployed units.",
 	"wild": "Wild — a unit with Wild in its name, ignoring case.",
@@ -70,9 +70,10 @@ const ENTRIES := {
 ## Sticker letters immediately preceding an icon are captured in its guide metadata, keeping each attack's explanation local to that occurrence.
 ## Bracketed A/S cost markers link independently; ordinary English articles are not mistaken for action costs.
 ## Unit and trigger hover cards supply the rule owner's player ID for enemy colors.
+## Unit hover links Defend and Kindle as words, independently of numeric attack stickers.
 static func decorate(text: String, owner: int = 0) -> String:
 	var regex := RegEx.new()
-	regex.compile("\\[img[^\\]]*\\][^\\[]+\\[/img\\]|\\[[^\\]]*\\]|(?<=\\[lb\\])(?i:A2S|3S|2S|AS|A|S)(?=\\[rb\\])|\\b(?i:enem(?:y|ies)|first strike|steady|fast|titanium|obsidian|upgrade|disable|reset|sacrific(?:e|ed)|embers?|projectiles?|control|attacks|hits?|wounds?|deploys?|revive|flees?|returns?|friends?|friendly|wild|this unit|subject|another|there|itself|it|bash(?:es|ing)?|charg(?:e|es|ing)|endur(?:e|es|ing)|End|AC|C)\\b|⚔️")
+	regex.compile("\\[img[^\\]]*\\][^\\[]+\\[/img\\]|\\[[^\\]]*\\]|(?<=\\[lb\\])(?i:A2S|3S|2S|AS|A|S)(?=\\[rb\\])|\\b(?i:enem(?:y|ies)|first strike|steady|fast|titanium|obsidian|upgrade|disable|reset|sacrific(?:e|ed)|embers?|projectiles?|control|attacks|hits?|wounds?|deploys?|revive|flees?|returns?|friends?|friendly|wild|this unit|subject|another|there|itself|it|bash(?:es|ing)?|charg(?:e|es|ing)|defend(?:s|ing)?|kindle|End|AC|C)\\b|⚔️")
 	var result := ""
 	var offset := 0
 	var link_depth := 0
@@ -91,7 +92,7 @@ static func decorate(text: String, owner: int = 0) -> String:
 		elif token == "⚔️": key = "bash"
 		elif key in ["bashes", "bashing"]: key = "bash"
 		elif key in ["charges", "charging"]: key = "charge"
-		elif key in ["endures", "enduring"]: key = "endure"
+		elif key in ["defends", "defending"]: key = "defend"
 		elif key == "flees": key = "flee"
 		elif key == "friends": key = "friend"
 		elif key == "returns": key = "return"
@@ -111,7 +112,7 @@ static func decorate(text: String, owner: int = 0) -> String:
 				tags.compile("\\[[^\\]]*\\]")
 				var prefix := tags.sub(text.substr(0, found.get_start()), "", true)
 				var markers := RegEx.new()
-				markers.compile("(?<![A-Za-z])(?:[XY])?([FPAK]+)[ \\t]*$")
+				markers.compile("(?<![A-Za-z])(?:[XY])?([FPA]+)[ \\t]*$")
 				var matched := markers.search(prefix)
 				if matched != null: guide_key += ":" + matched.get_string(1)
 			result += "[url=guide:%s]%s[/url]" % [guide_key, display]
@@ -127,7 +128,7 @@ static func description(key: String) -> String:
 	var text: String = ENTRIES[parts[0]]
 	if parts.size() > 1:
 		var stickers := PackedStringArray()
-		for marker in ["F", "P", "A", "K"]:
+		for marker in ["F", "P", "A"]:
 			if parts[1].contains(marker): stickers.append(STICKERS[marker])
 		if not stickers.is_empty(): text += " · " + ", ".join(stickers)
 	return text

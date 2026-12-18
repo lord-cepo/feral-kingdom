@@ -5,6 +5,7 @@ extends "res://tests/synergy_units_test.gd"
 func _ready() -> void:
 	Match.action_event.connect(record)
 	test_red_king_fire()
+	test_parchment_costs()
 	test_mole_king_bomb()
 	test_king_supply()
 	test_king_shield()
@@ -24,6 +25,14 @@ func _ready() -> void:
 	print("Crowned heroes: %d checks, %d failures" % [checks, failures])
 	get_tree().quit(0 if failures == 0 else 1)
 
+## Every parchment fit pass hides only the default marker and retains written payments.
+func test_parchment_costs() -> void:
+	var buttons := preload("res://scripts/ui/parchment_actions.gd")
+	check(buttons._single_line_caption("[lb]AS[rb] -1 Soul: Fire") == "[center]-1 Soul: Fire[/center]", "Keep additional costs")
+	for marker in ["S", "A", "A2S", ""]:
+		var prefix := "[lb]%s[rb]" % marker
+		check(buttons._single_line_caption(prefix + " Walk").contains(prefix), "Keep nonstandard payment " + marker)
+
 ## Red King pays only self-Stun for his own Fire. Neither a rejected command nor another King's shot heals him.
 func test_red_king_fire() -> void:
 	fixture()
@@ -37,11 +46,19 @@ func test_red_king_fire() -> void:
 	check(Match.pending_attacks.is_empty() and rival.active and rival.actual_life == 3, "Rejected Fire neither pays nor heals")
 	check(Match.rules_runner.submit(fire, source) and choose(source) and choose(TargetRef.hex(2)), "Owner pays activity and chooses a Fire hex")
 	check(not king.active and king._counter_value(&"stun") == 1 and Match.players[1].actions_remaining == 20, "Fire pays S without spending A")
-	check(king.actual_life == 4 and rival.actual_life == 3 and Match.pending_attacks.size() == 1, "Only the firing King heals at declaration")
+	check(king.actual_life == 3 and Match.pending_attacks.size() == 1, "Fire declaration does not heal")
+	check(not Match.rules_runner.command_available(king.effects[1], source), "No growth before surviving contact")
+	CombatResolver.resolve_fire(Match.pending_attacks.pop_back())
+	check(king._counter_value(UnitInfo.EMBER_COUNTER) == 1 and rival._counter_value(UnitInfo.EMBER_COUNTER) == 0, "Kindle rewards only the user")
 	check(not Match.rules_runner.submit(fire, source), "Inactive King cannot repeat Fire")
 	check(EffectText.describe_effect(fire, king).begins_with("[lb]S[rb]:"), "Red King Fire shows S")
-	for action in [king.effects[1], Collection.fire_DR(1, 3), Collection.bow_DR(1, 3)]:
+	for action in [Collection.movement(1), Collection.fire_DR(1, 3), Collection.bow_DR(1, 3)]:
 		check(EffectText.describe_effect(action, king).begins_with("[lb]AS[rb]:"), "Default Walk, Fire and Bow show AS")
+	king.active = true
+	king._change_action_counter(UnitInfo.EMBER_COUNTER, 2)
+	check(Match.rules_runner.submit(king.effects[1], source) and choose(source) and choose(TargetRef.property(source, UnitInfo.EMBER_COUNTER)), "King pays S and chooses Ember")
+	check(Match.rules_runner.active.current.choose_amount(2), "Spend two of three Embers")
+	check(king.max_life == 6 and king.actual_life == 3 and not king.active and king._counter_value(UnitInfo.EMBER_COUNTER) == 1, "Growth changes maximum only")
 
 ## Both owners can throw a damage-three bomb at range three, never at four or out of turn.
 func test_mole_king_bomb() -> void:
@@ -268,7 +285,7 @@ func test_heroes_registered() -> void:
 		var text := " ".join(EffectText.unit_lines(unit))
 		check(not text.contains("Unrecognized"), "Hero hover text recognizes every authored condition")
 		if index == 0: check(text.to_lower().contains("projectile") and text.contains("adjacent friend"), "King text uses concise ammunition/friend wording")
-		if index == 1: check(text.contains("friend is moved: it has") and text.contains("until enemy End"), "Khan text exposes forced movement and expiry")
+		if index == 1: check(text.contains("friend is moved: it gets") and text.contains("until enemy End"), "Khan text exposes forced movement and expiry")
 		if index == 2: check(text.contains("sacrificed within 2"), "Queen text exposes sacrifice range without duplicate guards")
 	var roster := CardCatalogue.starter_army()
 	check(roster.size() == 212 and CardCatalogue.all_units(2).size() == 106, "Both players receive the three hero alternatives in the expanded roster")
@@ -282,12 +299,12 @@ func test_hex_effect_labels() -> void:
 	check(grey.effects[0].implicit and grey_rows.has("[lb]AS[rb] +2" + GameIcons.bb(&"shield", 1, 30) + "2"), "Grey King hides default Walk and shows Shield cost, strength and range")
 	var red := CardCatalogue.squirrel_king(1)
 	var heart := GameIcons.bb(&"heart", 1, 30)
-	check(formatter.effect_label(red.trigger_effects[0], red) == GameIcons.bb(&"fire", 1, 30) + ":" + heart, "Red King shows Fire into healing")
+	check(formatter.effect_label(red.effects[0], red).contains("Kindle"), "Fire names Kindle")
 	var explorer := CardCatalogue.red_squirrel_explorer(1)
 	var growth := formatter.effect_label(explorer.trigger_effects[0], explorer)
-	check(growth.begins_with(heart + ":+X/") and growth.contains("+Y"), "Explorer shows both captured life components")
+	check(growth.contains("+X") and not growth.contains("+Y"), "Explorer shows only maximum growth")
 	var doctor := CardCatalogue.red_squirrel_doctor(1)
-	check(formatter.rows(doctor, 3).has("[lb]AS[rb] Up life"), "Doctor names its life effect and action cost")
+	check(formatter.rows(doctor, 3).has("[lb]AS[rb] +1/+1 " + heart), "Doctor names its life effect and action cost")
 	var merchant := AdventurerCatalogue.guinea_pig_merchant(1)
 	var merchant_rows := formatter.rows(merchant, 3)
 	check(merchant_rows.has(GameIcons.bb(&"die", 1, 30) + ":+1 Soul") and merchant_rows.has("[lb]AS[rb] -1 Soul: Pierce") \
@@ -310,11 +327,11 @@ func test_hover_conventions_and_mshield() -> void:
 	var shield := EffectText.describe_effect(king.effects[2], king)
 	check(shield.contains(GameIcons.action_path(&"shield")) and not shield.contains("units on") and shield.begins_with("[lb]AS[rb]:"), "Numeric Shield includes AS before amount/icon/range")
 	var red := CardCatalogue.squirrel_king(1)
-	var trigger := EffectText.describe_effect(red.trigger_effects[0], red)
-	check(trigger.begins_with("this unit ") and not trigger.contains("any hex"), "Unrestricted action triggers omit redundant destination wording")
+	var trigger := EffectText.describe_effect(red.effects[0], red)
+	check(trigger.ends_with("\nKindle"), "Kindle occupies its own line")
 	var tamia := CardCatalogue.wild_tamia(1)
 	var conversion := EffectText.describe_effect(tamia.effects[1], tamia)
-	check(conversion.begins_with("[lb][rb] disable ") and conversion.ends_with(": +1 deploy"), "Disable conversion shares cost-before-colon notation")
+	check(conversion.begins_with("[lb]S[rb] disable ") and conversion.ends_with(": +1 deploy"), "Disable conversion shares cost-before-colon notation")
 	check(GameIcons.action_path(&"mshield") != GameIcons.action_path(&"shield"), "Magical protection uses a distinct purple icon")
 	var cue := preload("res://scripts/board/board_trigger.gd").new()
 	cue.setup(null, king, 0, "mshield", 1.5)
@@ -329,7 +346,7 @@ func test_additional_hover_conventions() -> void:
 	check(contact_text.contains("hits:") and not contact_text.contains("any unit"), "Wild contact trigger omits an unrestricted victim")
 	var marmot := CardCatalogue.wild_marmot(1)
 	var return_text := EffectText.describe_effect(marmot.effects[1], marmot)
-	check(return_text.begins_with("[lb][rb] return ") and return_text.contains("+2"), "Marmot pays only Return for +2 Mshield")
+	check(return_text.begins_with("[lb]AS[rb] return ") and return_text.contains("+2"), "Marmot pays AS and Return for +2 Mshield")
 	var lemming := CardCatalogue.wild_lemming(1)
 	var fire_text := EffectText.describe_effect(lemming.effects[0], lemming)
 	check(fire_text.contains("1F") and fire_text.contains("enemy") and not fire_text.contains("hexes occupied"), "Instant Fire keeps enemy ownership without exposing projection terminology")
@@ -341,7 +358,7 @@ func test_additional_hover_conventions() -> void:
 	check(soul_text.contains("friend") and soul_text.contains(" hits:"), "Warrior has no family or damage restriction")
 	var guard := SynergyCatalogue.grey_squirrel_guardian(1)
 	var guard_text := " ".join(EffectText.unit_lines(guard))
-	check(guard_text.contains("with +3 or more physical have") and not guard_text.contains("adjacent"), "Guardian wording exposes the global physical threshold")
+	check(guard_text.contains("with 3+ physical have") and not guard_text.contains("adjacent"), "Guardian wording exposes the global physical threshold")
 	var beaver := SynergyCatalogue.beaver_warrior(1)
 	check(" ".join(EffectText.unit_lines(beaver)).contains("over bombs have"), "Bomb-support aura uses a concise recipient clause")
 
@@ -352,20 +369,20 @@ func test_compound_wording() -> void:
 	var sentinel := SynergyCatalogue.chinchilla_sentinel(1)
 	check(" ".join(EffectText.unit_lines(sentinel)).contains("adjacent unit deployment does not trigger any ability"), "Sentinel text describes whole-event suppression")
 	var rogue := AdventurerCatalogue.dormouse_rogue(1)
-	check(EffectText.describe_effect(rogue.effects[0], rogue).contains("[lb]A[rb] -1 counter from adjacent "), "Rogue theft is described as a transfer")
+	check(EffectText.describe_effect(rogue.effects[0], rogue).contains("[lb]S[rb] -1 counter from adjacent "), "Rogue theft is described as a transfer")
 	check(EffectText.describe_effect(rogue.effects[1], rogue).contains("-1 counter: defeat an enemy"), "Rogue defeat retains its counter payment")
 	var hunter := AdventurerCatalogue.tamia_hunter(1)
 	check(EffectText.describe_effect(hunter.effects[0], hunter).contains("-1 counter from adjacent ") and EffectText.describe_effect(hunter.effects[0], hunter).ends_with("Reset within 2"), "Hunter exposes counter-host and Reset radius")
 	var shaman := AdventurerCatalogue.porcupine_shaman(1)
 	check(EffectText.describe_effect(shaman.effects[1], shaman).ends_with("return two bashing units"), "Shaman hides duplicate choices without omitting its two participants")
 	var summoner := AdventurerCatalogue.mouse_summoner(1)
-	check(EffectText.describe_effect(summoner.effects[1], summoner).ends_with("deploy a friend on the returned unit's former hex"), "Summoner retains target-hex deployment wording")
+	check(EffectText.describe_effect(summoner.effects[1], summoner).ends_with("deploy a friend there"), "Summoner retains target-hex deployment wording")
 	var cleric := AdventurerCatalogue.guinea_pig_cleric(1)
 	check(EffectText.describe_effect(cleric.effects[0], cleric).contains("+1 existing counter on adjacent "), "Cleric text preserves existing-counter eligibility")
 	var bard := AdventurerCatalogue.tamia_bard(1)
 	check(" ".join(EffectText.unit_lines(bard)).contains("adjacent units have"), "Bard aura preserves recipients of either owner")
 	var scout := AdventurerCatalogue.jerboa_scout(1)
-	check(EffectText.describe_effect(scout.effects[0], scout).begins_with("[lb]A[rb]:") and not RuleGuide.STICKERS.has("T"), "Activity-exempt actions use A cost notation without a visible Tireless sticker")
+	check(EffectText.describe_effect(scout.effects[0], scout).begins_with("[lb]S[rb]:") and not RuleGuide.STICKERS.has("T"), "Scout uses S cost notation without a visible Tireless sticker")
 
 ## History guards describe the two clarified trigger anchors once, retaining the Jester's piercing Bow and Blue Mage target identity.
 func test_final_trigger_wording() -> void:
@@ -374,4 +391,4 @@ func test_final_trigger_wording() -> void:
 	check(blue_text.begins_with("another friend Stuns any stunned unit:") and blue_text.contains("to that unit"), "Blue Mage text preserves another actor and exact captured target")
 	var jester := AdventurerCatalogue.jerboa_jester(1)
 	var jester_text := EffectText.describe_effect(jester.trigger_effects[0], jester)
-	check(jester_text.contains("enters this unit's region and gains control of it: 3P") and jester_text.ends_with("to that enemy"), "Jester identifies the entering enemy and shows Pierce")
+	check(jester_text.contains("enters this unit's region and gains control of it: 3P") and jester_text.ends_with("to it"), "Jester identifies the entering enemy and shows Pierce")

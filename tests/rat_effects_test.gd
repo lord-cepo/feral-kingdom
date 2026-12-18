@@ -307,7 +307,7 @@ func test_thief() -> void:
 	check(thief.trigger_effects.size() == 1 and thief.copied_effects.is_empty(), "Reset removes acquired triggers and provenance")
 	check(not Action.can_copy_effect(TargetRef.unit(thief.iun), TargetRef.unit(victim.iun)), "Copy requires a chosen effect property, not a whole unit")
 
-## Warrior watches friendly Returns, not enemy Returns, and atomically spends two Soul plus activity and one player action.
+## Warrior watches friendly Returns, not enemy Returns, and atomically spends two Soul plus self-Stun without a player action.
 func test_warrior() -> void:
 	fixture()
 	var warrior := add(CardCatalogue.rat_warrior(1), 0)
@@ -322,7 +322,7 @@ func test_warrior() -> void:
 	check(Match.rules_runner.submit(effect, TargetRef.unit(warrior.iun)), "Warrior can submit payable Soul conversion")
 	check(choose(TargetRef.unit(warrior.iun)), "Warrior chooses its activity payment")
 	check(choose(TargetRef.property(TargetRef.unit(warrior.iun), &"Soul")), "Warrior chooses two-Soul payment")
-	check(Match.players[1].deployments_remaining == before + 1 and Match.players[1].actions_remaining == 2, "Soul conversion grants one deployment and consumes exactly one action")
+	check(Match.players[1].deployments_remaining == before + 1 and Match.players[1].actions_remaining == 3, "Soul conversion grants one deployment and preserves all actions")
 	check(counter(warrior, &"Soul").value == 0 and counter(warrior, &"stun").value == 1 and not warrior.active, "Both Soul and activity are paid once")
 	check(not Match.rules_runner.command_available(effect, TargetRef.unit(warrior.iun)), "Unpayable Soul conversion is not a legal action")
 	warrior.active = true

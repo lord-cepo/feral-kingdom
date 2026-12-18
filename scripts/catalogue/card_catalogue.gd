@@ -153,11 +153,11 @@ static func rat_musketeer(player_id: int) -> UnitInfo:
 	unit.trigger_effects.append(RatRules.recover_on_enemy_death())
 	return unit
 
-## Thief Walks two for A, fires Instant Bow for S and copies one effect per Wound.
+## Catalogue Walk 2 spends self-Stun only and leaves the player's action available.
 static func rat_thief(player_id: int) -> UnitInfo:
 	var unit := _plain_card(player_id, "rat-thief", "Rat Thief", 1)
 	unit.deploy_regions = [Enum.region.INTERMEDIATE]
-	unit.effects.append(Collection.movement(2, false, true))
+	unit.effects.append(Collection.movement(2, false, false, true))
 	unit.effects.append(Collection.bow_DR(1, 1, true, false, false, true))
 	unit.trigger_effects.append(RatRules.copy_on_wound())
 	return unit
@@ -215,15 +215,16 @@ static func queen_bee(player_id: int) -> UnitInfo:
 	unit.deploy_regions = [Enum.region.INTERMEDIATE]
 	return unit
 
-## Creates Squirrel King with Fire 1 at range 3; Match supplies his implicit Walk 1.
-## starter_army() uses this starting-region hero for Player 1 and loads his card art.
-## Red Squirrel King's Fire pays only self-Stun. Its declaration still heals and default Walk still costs AS.
+## Red Squirrel King earns Ember on surviving Fire contact and spends it on maximum life with a separate S command.
 static func squirrel_king(player_id: int) -> UnitInfo:
 	var unit := _plain_card(player_id, "squirrel-king", "Red Squirrel King", 4)
 	unit.type = Enum.type.HERO
 	unit.effects.clear()
-	unit.effects.append(Collection.fire_DR(1, 3, false, false, false, true))
-	unit.trigger_effects.append(Collection.squirrel_king_kindle_trigger())
+	SynergyRules.resource(unit, UnitInfo.EMBER_COUNTER)
+	var fire := Collection.fire_DR(1, 3, false, false, false, true)
+	fire.consequence.add_sticker(ActionSticker.new(ActionSticker.Kind.KINDLE))
+	unit.effects.append(fire)
+	unit.effects.append(SynergyRules.grow_maximum(UnitInfo.EMBER_COUNTER))
 	unit.deploy_regions = [Enum.region.STARTING]
 	return unit
 
@@ -460,7 +461,7 @@ static func mouse_warrior(player_id: int) -> UnitInfo:
 	unit.trigger_effects.append(WoodlandRules.retaliate_on_bash())
 	return unit
 
-## Explorer deploys Starting/Front, Walks 2 and gains its own physical/magic counters from captured friendly life increases.
+## Explorer deploys Starting/Front, Walks 2 and gains physical equal to captured friendly maximum-life growth.
 static func red_squirrel_explorer(player_id: int) -> UnitInfo:
 	var unit := _plain_card(player_id, "red-squirrel-explorer", "Red Squirrel Explorer", 2)
 	unit.deploy_regions = [Enum.region.STARTING, Enum.region.FRONT]
@@ -549,11 +550,11 @@ static func wild_marmot(player_id: int) -> UnitInfo:
 	unit.effects.append(WildRules.return_friend())
 	return unit
 
-## Wild Jerboa deploys Intermediate with Pull 1/2 and returns the exact enemy declaring Bash against it; setup supplies Walk 1.
+## Pull pays both action and self-Stun. Defending still returns the attacker.
 static func wild_jerboa(player_id: int) -> UnitInfo:
 	var unit := _plain_card(player_id, "wild-jerboa", "Wild Jerboa", 1)
 	unit.deploy_regions = [Enum.region.INTERMEDIATE]
-	unit.effects.append(Collection.displacement(1, 2, true, false, true))
+	unit.effects.append(Collection.displacement(1, 2, true))
 	unit.trigger_effects.append(WildRules.return_bash_attacker())
 	return unit
 
@@ -641,11 +642,11 @@ static func wild_tamia(player_id: int) -> UnitInfo:
 	unit.effects.append(WildRules.disable_for_deployment())
 	return unit
 
-## Grey Squirrel deploys Starting/Intermediate with Walk 2 and an Action-free, activity-costed adjacent friendly Bow grant through End.
+## Catalogue Walk 2 spends self-Stun only and leaves the player's action available.
 static func wild_grey_squirrel(player_id: int) -> UnitInfo:
 	var unit := _plain_card(player_id, "wild-grey-squirrel", "Wild Grey Squirrel", 1)
 	unit.deploy_regions = [Enum.region.STARTING, Enum.region.INTERMEDIATE]
-	unit.effects.append(Collection.movement(2, false, true))
+	unit.effects.append(Collection.movement(2, false, false, true))
 	unit.effects.append(WildRules.prepare_bow())
 	return unit
 

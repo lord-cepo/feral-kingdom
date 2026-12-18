@@ -1,0 +1,573 @@
+FERAL KINGDOM  /  Balance proposals
+106 units  |  5 heroes and 101 troops  |  15 December 2026
+
+Edit any line directly. Use Notes for alternatives or reasoning.
+Standard [AS]: Walk 1 is omitted as in the deckbuilder.
+A = action, S = self-Stun, [] = written cost only.
+F = Instant, P = Pierce. Kindle rewards surviving Fire contact with one Ember.
+Life changes show current/maximum. Gains default to this unit.
+
+001  Grey Squirrel King  |  Hero  |  Life 5  |  Deploy: Starting
+  [AS]: +1 Projectile to adjacent friend
+  [AS]: +2 Shield 2
+  friends with one or more projectiles have +1/+0
+  Notes:
+
+002  Jerboa King  |  Hero  |  Life 6  |  Deploy: Starting
+  [AS]: Walk 2
+  [AS]: 1 Push 2
+  [AS]: 1 Stun 1
+  friend is moved: it gets +2/+0 until enemy End
+  Notes:
+
+003  Marmot Queen  |  Hero  |  Life 6  |  Deploy: Starting
+  [AS]: +2/+0 Life 2
+  friend is sacrificed within 2: +1 Shield and +1 Mshield
+  while this unit is wounded: +0/+1 to friends
+  Notes:
+
+004  Mole King  |  Hero  |  Life 4  |  Deploy: Starting
+  [AS]: 3 Bomb 3
+  [AS]: 1P Fire 2
+  Notes:
+
+005  Red Squirrel King  |  Hero  |  Life 4  |  Deploy: Starting
+  [S]: 1 Fire 3
+  Kindle
+  [S] -X ember: +0/+X Life
+  Notes:
+
+006  Beaver Architect  |  Troop  |  Life 2  |  Deploy: Intermediate
+  [AS] -1 soul: 3 Bomb 3
+  [AS]: defuse Bomb 2
+  this unit defuse Bomb to any hex: +1 Soul
+  Notes:
+
+007  Beaver Bard  |  Troop  |  Life 2  |  Deploy: Intermediate, Front
+  [AS]: Walk 2
+  [AS]: 1 Push 2
+  Friend Charges from an adjacent hex: it gets +1 Shield and +1 Mshield.
+  Notes:
+
+008  Beaver Blacksmith  |  Troop  |  Life 3  |  Deploy: Intermediate
+  Fast.
+  Steady.
+  Notes:
+
+009  Beaver Engineer  |  Troop  |  Life 3  |  Deploy: Starting, Front
+  [AS]: 1 Cannon 3
+  [S] -1 counter from adjacent unit: disable friend; then disable enemy
+  Notes:
+
+010  Beaver Guardian  |  Troop  |  Life 3  |  Deploy: Starting, Intermediate
+  [AS]: +3 Shield 1
+  friends with 3+ physical have +0/+1
+  Notes:
+
+011  Beaver Warrior  |  Troop  |  Life 3  |  Deploy: Intermediate
+  [AS]: Walk 2
+  +0/+1
+  friends over bombs have +0/+1
+  Notes:
+
+012  Chinchilla Alchemist  |  Troop  |  Life 1  |  Deploy: Starting
+  [S] -X soul: XF Fire 3
+  one or more Embers are put on friend: +1 Soul
+  Notes:
+
+013  Chinchilla Druid  |  Troop  |  Life 2  |  Deploy: Intermediate, Front
+  [S]: Walk 2
+  [AS]: +1/+0 Life 2
+  Other wounded friends have +2 control
+  Notes:
+
+014  Chinchilla Sentinel  |  Troop  |  Life 2  |  Deploy: Starting, Intermediate
+  [AS]: 1 Push 3
+  adjacent unit deployment does not trigger any ability
+  Notes:
+
+015  Chinchilla Soldier  |  Troop  |  Life 4  |  Deploy: Intermediate
+  [AS]: Walk 2
+  deploy: return another friend
+  Notes:
+
+016  Dormouse Bard  |  Troop  |  Life 1  |  Deploy: Intermediate
+  [AS]: Walk 2
+  [S]: Return an adjacent friend
+  Another unit Returns: you may move a friend to the returned unit's former hex.
+  Notes:
+
+017  Dormouse Rogue  |  Troop  |  Life 2  |  Deploy: Intermediate, Opponent side
+  [S] -1 counter from adjacent enemy: +1 counter
+  [AS] -1 counter: defeat an enemy
+  [S]: Walk 1
+  Notes:
+
+018  Dormouse Witch  |  Troop  |  Life 2  |  Deploy: Intermediate
+  [AS]: 🪽2
+  [AS]: 1 Fire 3
+  [S] -1 ember from friends: +1 Fire damage
+  Notes:
+
+019  Flying Squirrel Ranger  |  Troop  |  Life 2  |  Deploy: Intermediate
+  [AS]: 1P Bow 3
+  [AS]: +1 Mshield 2
+  Notes:
+
+020  Flying Squirrel Thief  |  Troop  |  Life 1  |  Deploy: Intermediate, Front
+  [S]: 🪽2
+  +1/+1 Life on adjacent enemy hero: +1 deploy; then revive
+  Notes:
+
+021  Grey Squirrel Archer  |  Troop  |  Life 2  |  Deploy: Intermediate
+  [AS]: 1P Bow 2
+  this unit wounds: +2 Control
+  Notes:
+
+022  Grey Squirrel Crossbowman  |  Troop  |  Life 2  |  Deploy: Intermediate, Front
+  [AS] -1 projectile: 4 Bow 2
+  deploy: +2 Projectile
+  Notes:
+
+023  Grey Squirrel Guardian  |  Troop  |  Life 3  |  Deploy: Starting, Intermediate
+  [AS]: +2 Shield 1
+  friends with 3+ physical have +1 Bow +0
+  Notes:
+
+024  Grey Squirrel Musketeer  |  Troop  |  Life 2  |  Deploy: Front
+  [AS] -X projectile: X Cannon X
+  deploy: +2 Projectile
+  this unit wounds: +1 Projectile
+  Notes:
+
+025  Grey Squirrel Naturalist  |  Troop  |  Life 2  |  Deploy: Starting, Intermediate
+  [2S]: 2 Stun 1
+  [AS]: Reset within 2.
+  Notes:
+
+026  Grey Squirrel Pikeman  |  Troop  |  Life 2  |  Deploy: Intermediate
+  [AS]: 2 Pull 2
+  while this unit is charging: +1 action for your player
+  Notes:
+
+027  Grey Squirrel Warrior  |  Troop  |  Life 3  |  Deploy: Starting, Intermediate
+  [AS]: Walk 2
+  [AS] -2 soul: 1/0 Upgrade 2
+  friend hits: +1 Soul
+  Notes:
+
+028  Grey Squirrel Wizard  |  Troop  |  Life 2  |  Deploy: Starting
+  [S] -1 soul: return adjacent unit
+  Any unit is reset: +1 Soul.
+  Notes:
+
+029  Guinea Pig Berserker  |  Troop  |  Life 4  |  Deploy: Starting, Front
+  [S] -X soul: Walk X; then +X/+X until enemy End
+  deploy: +2 Soul
+  This unit Charges: +X Soul, where X is the defender's maximum life.
+  Notes:
+
+030  Guinea Pig Cleric  |  Troop  |  Life 3  |  Deploy: Intermediate
+  [AS]: +1 existing counter on adjacent friend
+  any unit returns: Reset any unit
+  Notes:
+
+031  Guinea Pig Jester  |  Troop  |  Life 2  |  Deploy: Intermediate
+  [AS]: Walk 2
+  [S] -1 Soul: Double all counters on adjacent unit.
+  deploy: +1 Soul
+  Notes:
+
+032  Guinea Pig Merchant  |  Troop  |  Life 2  |  Deploy: Intermediate, Front
+  [AS] -1 soul: Pierce for adjacent friend's next Fire
+  [AS] -1 soul: Instant for adjacent friend's next Fire
+  friend dies: +1 Soul
+  Notes:
+
+033  Hedgehog Cleric  |  Troop  |  Life 3  |  Deploy: Starting
+  [AS] +1 Mshield on friend.
+  Friend with 1+ Mshield survives a physical attack: +2 Shield on it.
+  Notes:
+
+034  Hedgehog Musketeer  |  Troop  |  Life 2  |  Deploy: Front
+  [AS] -1 projectile: 2 Cannon 3
+  deploy: +2 Projectile
+  This unit Cannon: each friend on its line gets +2 Shield and Flees.
+  Notes:
+
+035  Jerboa Assassin  |  Troop  |  Life 2  |  Deploy: Intermediate, Front
+  [AS]: Walk 3
+  Steady.
+  First Strike.
+  Notes:
+
+036  Jerboa Banner Bearer  |  Troop  |  Life 1  |  Deploy: Intermediate
+  [S]: Walk 2
+  adjacent bashing friends have +2/+0
+  Notes:
+
+037  Jerboa Cannoneer  |  Troop  |  Life 2  |  Deploy: Intermediate
+  [S]: 1 Cannon 2
+  this unit hits: +1 Ember to friend
+  Notes:
+
+038  Jerboa Courier  |  Troop  |  Life 2  |  Deploy: Starting, Intermediate
+  [AS]: Walk 2
+  [S]: transfer up to 2 counters between two units within 2 from this unit
+  Notes:
+
+039  Jerboa Jester  |  Troop  |  Life 2  |  Deploy: Intermediate
+  [AS]: 1 Pull 3
+  An enemy enters this unit's region and gains control of it: 3P Bow to it
+  Notes:
+
+040  Jerboa Pirate  |  Troop  |  Life 2  |  Deploy: Front
+  [AS]: Walk 3
+  other friends have Walk +1
+  Must Charge when able to
+  Notes:
+
+041  Jerboa Pyromancer  |  Troop  |  Life 2  |  Deploy: Intermediate
+  [AS]: 1 Fire 3
+  This unit Fire: +1 Ember to an adjacent friend.
+  Notes:
+
+042  Jerboa Scout  |  Troop  |  Life 1  |  Deploy: Starting
+  [S]: Walk 3
+  while this unit is on enemy Starting: +1 action for your player
+  Notes:
+
+043  Jerboa Soldier  |  Troop  |  Life 3  |  Deploy: Starting, Intermediate
+  [AS]: 1 Push 3
+  another friend hits: +1 Mshield to it
+  Notes:
+
+044  Jerboa Warrior  |  Troop  |  Life 3  |  Deploy: Intermediate
+  [AS]: Walk 2
+  while this unit is bashing an enemy with Stun: +3/+0
+  Notes:
+
+045  Lemming Healer  |  Troop  |  Life 2  |  Deploy: Starting, Intermediate
+  [S]: Walk 2
+  [A]: +1/+0 Life 2
+  Notes:
+
+046  Lemming Monk  |  Troop  |  Life 1  |  Deploy: Intermediate
+  [AS]: Walk 2
+  [S] -1 Stun from adjacent friend: +1 Stun 2
+  While the enemy hero has 5+ Stun: +1 action
+  Notes:
+
+047  Lemming Wizard  |  Troop  |  Life 3  |  Deploy: Intermediate
+  [AS]: 1 Fire 3
+  One or more Embers are put on another friend: +1 Ember
+  Notes:
+
+048  Mara Merchant  |  Troop  |  Life 1  |  Deploy: Starting, Intermediate, Front
+  [AS]: +2 Shield
+  May deploy in enemy-controlled regions
+  +3 control.
+  Notes:
+
+049  Mara Witch  |  Troop  |  Life 1  |  Deploy: Intermediate
+  [AS]: 1 Fire 3
+  [S] Disable a friend: +2 Ember to a friend within 2.
+  Notes:
+
+050  Marmot Berserker  |  Troop  |  Life 4  |  Deploy: Starting
+  [S]: Walk to enemy-occupied hexes within 2
+  [AS]: +2 Shield
+  Notes:
+
+051  Marmot Crossbowman  |  Troop  |  Life 1  |  Deploy: Starting, Intermediate
+  [AS] -1 projectile: 1 Bow 3
+  deploy: +2 Projectile
+  this unit hits: +1 Bow +1
+  Notes:
+
+052  Marmot Halberdier  |  Troop  |  Life 3  |  Deploy: Intermediate
+  [AS]: Walk 2
+  [AS] Sacrifice a friend within 2: +X/+X, X = current life.
+  Notes:
+
+053  Marmot Monk  |  Troop  |  Life 3  |  Deploy: Front
+  [AS]: +1 Shield to friend
+  [AS]: +1 Mshield to friend
+  Notes:
+
+054  Marmot Paladin  |  Troop  |  Life 4  |  Deploy: Starting
+  [AS]: +1 Shield 1
+  friend is sacrificed: revive
+  Notes:
+
+055  Mole Alchemist  |  Troop  |  Life 2  |  Deploy: Intermediate
+  [AS]: 1F Fire 2
+  [AS] sacrifice another friend: +X Embers, X is the sacrificed unit's current life
+  Notes:
+
+056  Mole Artificier  |  Troop  |  Life 2  |  Deploy: Intermediate
+  [AS]: 2 Cannon 3
+  [AS]: +2 Shield
+  Notes:
+
+057  Mole Miner  |  Troop  |  Life 3  |  Deploy: Intermediate, Opponent side
+  [AS]: Walk 2
+  friend is hit by Bomb: +1/+1 Life to it
+  First Strike.
+  Notes:
+
+058  Mole Shaman  |  Troop  |  Life 2  |  Deploy: Starting
+  [AS]: Walk 2
+  [AS] if this unit is on the enemy side: revive
+  [AS] sacrifice another friend: +1 action for you next turn
+  Notes:
+
+059  Mouse Archer  |  Troop  |  Life 1  |  Deploy: Intermediate
+  [AS]: 1 Bow 4
+  this unit wounds: +1 Bow +1
+  Notes:
+
+060  Mouse Engineer  |  Troop  |  Life 1  |  Deploy: Starting, Intermediate
+  [AS]: 2 Push 1
+  [AS]: 1 Pull 3
+  Notes:
+
+061  Mouse Necromancer  |  Troop  |  Life 1  |  Deploy: Starting
+  [AS]: Walk 2
+  this unit dies: +2 deploy
+  Notes:
+
+062  Mouse Sorcerer  |  Troop  |  Life 2  |  Deploy: Starting
+  [AS]: 2 Fire 2
+  [AS] -1/-1 Life: +1 Bow +1 to friend
+  Notes:
+
+063  Mouse Summoner  |  Troop  |  Life 1  |  Deploy: Starting
+  [AS]: +2 Mshield 1
+  [AS] return friend: deploy a friend there
+  Notes:
+
+064  Mouse Warrior  |  Troop  |  Life 3  |  Deploy: Starting
+  [AS]: 2 Pull 2
+  This unit defends: 1 Stun to the attacker, then this unit gains +1/+0.
+  Notes:
+
+065  Otter Blacksmith  |  Troop  |  Life 3  |  Deploy: Intermediate
+  [AS]: +2 Shield
+  [AS] -1 Shield: +2 Projectiles within 2
+  Notes:
+
+066  Porcupine Barbarian  |  Troop  |  Life 3  |  Deploy: Intermediate, Front
+  [AS]: Walk 2
+  +X/+X, X is the number of adjacent friends
+  Notes:
+
+067  Porcupine Shaman  |  Troop  |  Life 2  |  Deploy: Front
+  [3S]: 2 Stun 2
+  [A] −1 deploy: return two bashing units
+  Notes:
+
+068  Rat Dark Mage  |  Troop  |  Life 2  |  Deploy: Starting
+  [AS]: 2 Fire 2
+  Kindle
+  this unit dies: Reset any unit
+  Notes:
+
+069  Rat Hunter  |  Troop  |  Life 3  |  Deploy: Front
+  A friend with a Projectile attacks: [] Walk 2.
+  adjacent units with Projectiles have +1 Bow +1
+  Notes:
+
+070  Rat Musketeer  |  Troop  |  Life 1  |  Deploy: Front
+  [S]: 2 Cannon 2
+  An enemy dies within 2: Revive a friend.
+  Notes:
+
+071  Rat Pikeman  |  Troop  |  Life 2  |  Deploy: Intermediate
+  [S]: Walk 2
+  +X/+0, X = deploy minus enemy deploy
+  Notes:
+
+072  Rat Pirate  |  Troop  |  Life 2  |  Deploy: Intermediate, Opponent side
+  [S]: Walk 2
+  Fast.
+  Notes:
+
+073  Rat Swordsman  |  Troop  |  Life 3  |  Deploy: Starting
+  [AS]: Walk 2
+  enemy flees from this unit: +1 action for you next turn
+  while this unit is Bashing: +1/+0
+  Notes:
+
+074  Rat Thief  |  Troop  |  Life 1  |  Deploy: Intermediate
+  [S]: Walk 2
+  [S]: 1F Bow 1
+  this unit wounds: copy one effect from the wounded unit
+  Notes:
+
+075  Rat Warlock  |  Troop  |  Life 1  |  Deploy: Intermediate, Front
+  [S]: 1 Stun 2
+  [3S] disable friend: revive
+  Notes:
+
+076  Rat Warrior  |  Troop  |  Life 3  |  Deploy: Starting
+  [AS]: Walk 2
+  friend returns: +1 soul
+  [S] -2 soul: +1 deploy
+  Notes:
+
+077  Red Squirrel Climber  |  Troop  |  Life 3  |  Deploy: Starting
+  [S]: 1 Stun 1
+  this unit Stuns enemy: -1/+1 Life
+  Notes:
+
+078  Red Squirrel Doctor  |  Troop  |  Life 4  |  Deploy: Intermediate, Front
+  [AS]: Walk 2
+  [AS] -1/+0 Life: +1/+1 Life to friend
+  Notes:
+
+079  Red Squirrel Druid  |  Troop  |  Life 2  |  Deploy: Intermediate
+  [S] -X soul: +0/+X Life
+  +X/+X, X maximum life minus 2
+  Notes:
+
+080  Red Squirrel Explorer  |  Troop  |  Life 2  |  Deploy: Starting, Front
+  [AS]: Walk 2
+  friend max Life increases by X: +X/+0
+  Notes:
+
+081  Red Squirrel Paladin  |  Troop  |  Life 3  |  Deploy: Intermediate, Opponent side
+  [S]: 2 Bow 2
+  [S] +1 Shield to enemy hero: +2 Shield to friend in a Bash
+  Notes:
+
+082  Tamia Archer  |  Troop  |  Life 1  |  Deploy: Intermediate
+  [S]: 1 Bow 3
+  [A]: 2 Bow 2
+  Notes:
+
+083  Tamia Bard  |  Troop  |  Life 1  |  Deploy: Intermediate, Opponent side
+  [S]: 1 Push 2
+  adjacent units have +1 Bow +0
+  Notes:
+
+084  Tamia Blue Mage  |  Troop  |  Life 2  |  Deploy: Starting, Intermediate
+  [3S]: 1 Stun 2
+  another friend Stuns any stunned unit: +1 Stun to that unit
+  Notes:
+
+085  Tamia Crossbowman  |  Troop  |  Life 2  |  Deploy: Intermediate, Front
+  [S]: 3 Bow 1
+  this unit hits: +0 Bow +1
+  Notes:
+
+086  Tamia Hunter  |  Troop  |  Life 2  |  Deploy: Starting
+  [S] -1 counter from adjacent friend: Reset within 2
+  +2 control.
+  Notes:
+
+087  Tamia Knight  |  Troop  |  Life 2  |  Deploy: Front
+  [AS]: Walk 2
+  deploy: +3 Stun
+  while this unit is Bashing: +4/+0
+  Notes:
+
+088  Tamia Red Mage  |  Troop  |  Life 2  |  Deploy: Intermediate
+  [S]: 1 Fire 3
+  Kindle
+  Notes:
+
+089  Tamia Warrior  |  Troop  |  Life 3  |  Deploy: Starting, Intermediate
+  [S]: Walk 2
+  [AS] sacrifice within 1: 3F Bow 3
+  Notes:
+
+090  Wild Beaver  |  Troop  |  Life 2  |  Deploy: Intermediate
+  [AS]: 1P Fire 2
+  this unit Walk: 2 Bomb on its previous hex
+  +0/+2
+  Notes:
+
+091  Wild Chinchilla  |  Troop  |  Life 1  |  Deploy: Starting, Intermediate
+  [AS]: 2 Fire 2
+  deploy: +1 deploy
+  This unit dies: you may Return a friend, then deploy this unit on that friend's former hex.
+  Notes:
+
+092  Wild Dormouse  |  Troop  |  Life 2  |  Deploy: Front
+  [AS]: 2 Bow 2
+  deploy: return adjacent unit
+  Notes:
+
+093  Wild Flying Squirrel  |  Troop  |  Life 1  |  Deploy: Starting
+  [A2S]: 🪽3
+  while this unit is Bashing: +3/+0
+  Notes:
+
+094  Wild Grey Squirrel  |  Troop  |  Life 1  |  Deploy: Starting, Intermediate
+  [S]: Walk 2
+  [S]: +1 Bow +1 to adjacent friend until End
+  Notes:
+
+095  Wild Guinea Pig  |  Troop  |  Life 2  |  Deploy: Intermediate
+  [AS] -1/+0 Life: +0/+1 Life
+  wild friend hits: +1/+0 Life
+  Notes:
+
+096  Wild Hedgehog  |  Troop  |  Life 2  |  Deploy: Intermediate
+  [AS]: Walk 2
+  any unit hits this unit: +1/+1
+  Notes:
+
+097  Wild Jerboa  |  Troop  |  Life 1  |  Deploy: Intermediate
+  [AS]: 1 Pull 2
+  This unit defends: Return the attacker.
+  Notes:
+
+098  Wild Lemming  |  Troop  |  Life 2  |  Deploy: Intermediate, Opponent side
+  [AS]: 1F Fire to enemy
+  [S] -X Embers from another friend: +X Embers to this unit.
+  Notes:
+
+099  Wild Mara  |  Troop  |  Life 2  |  Deploy: Intermediate
+  [AS]: 2 Cannon 2
+  friend is disabled: +1 Cannon +1
+  enemy is disabled: +1/+1 Life
+  Notes:
+
+100  Wild Marmot  |  Troop  |  Life 2  |  Deploy: Starting
+  [S]: Walk 1
+  [AS] return adjacent friend: +2 Mshield to another friend
+  Notes:
+
+101  Wild Mole Rat  |  Troop  |  Life 1  |  Deploy: Starting, Intermediate
+  This unit defends: 2 Bomb here, then flee.
+  +0/+2
+  Notes:
+
+102  Wild Mouse  |  Troop  |  Life 2  |  Deploy: Intermediate
+  [S] +1 action for enemy next turn: +2 soul
+  [AS] -1 soul: 1/1 Upgrade 1
+  [AS] -1 soul: Reset any unit
+  Notes:
+
+103  Wild Porcupine  |  Troop  |  Life 3  |  Deploy: Starting, Intermediate
+  [AS] -X counters on friend: +X souls
+  [AS] -X soul: X Stun to enemy
+  Notes:
+
+104  Wild Rat  |  Troop  |  Life 3  |  Deploy: Starting
+  [AS]: Walk 2
+  Friendly units' death abilities trigger one additional time
+  Notes:
+
+105  Wild Red Squirrel  |  Troop  |  Life 1  |  Deploy: Intermediate
+  [S]: Walk 3
+  friend maximum life increases by X: XF Bow 2
+  Notes:
+
+106  Wild Tamia  |  Troop  |  Life 2  |  Deploy: Starting
+  [AS]: Walk 2
+  [S] disable friend: +1 deploy
+  Notes:
+

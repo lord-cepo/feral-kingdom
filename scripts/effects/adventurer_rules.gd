@@ -123,13 +123,13 @@ static func enemies() -> QuerySelector:
 static func counter_cost(hosts: Selector) -> Effect.CostPhrase:
 	return Effect.CostPhrase.new(Selectors.Self.new(), Verbs.decrement(1), Selectors.CountersOf.new(hosts))
 
-## A one-choice bundle exposes the stolen key as cost_0 in both preview and execution. Only the player action is spent.
+## Self-Stun occupies cost zero. Copy the property key from the adjacent enemy payment at index one.
 static func rogue_steal() -> Effect:
 	var award := Effect.Verb.new(&"add_counter", SynergyActions.add_counter, SynergyActions.can_add_counter,
-		TargetRef.Kind.UNIT, TargetRef.Kind.UNIT, [RuleBinding.new(&"cost_0", RuleBinding.Field.PROPERTY_KEY), 1])
+		TargetRef.Kind.UNIT, TargetRef.Kind.UNIT, [RuleBinding.new(&"cost_1", RuleBinding.Field.PROPERTY_KEY), 1])
 	var payment := counter_cost(Selectors.UnitsOn.new(DistanceSelector.new(1)).where(enemies()))
-	return Collection.with_action_policy(SynergyRules.phrase(award, Selectors.Self.new(), true),
-		true, false, Effect.CostBundle.new([payment]))
+	return SynergyRules.command(SynergyRules.phrase(award, Selectors.Self.new(), true),
+		1, false, payment)
 
 ## Rogue's direct defeat is restricted to a currently deployed enemy; it does not invent Bow/Fire contact.
 static func can_defeat_enemy(subject: TargetRef, target: TargetRef) -> bool:

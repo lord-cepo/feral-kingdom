@@ -12,9 +12,9 @@ after the earlier roster, preserving old unit IDs and local save prefixes.
 | Mole Alchemist | Intermediate, 2H | Instant Fire 1/2. [AS] Sacrifice another deployed friend for Embers equal to its current life immediately before payment. |
 | Flying Squirrel Thief | Intermediate or Front, 1H | [S]: Fly 2. An adjacent deployed enemy hero gaining exactly +1 current and +1 maximum life grants one remaining deployment, then a friendly Revive choice. |
 | Rat Hunter | Front, 3H | Friend with Projectiles attacks: Walk 2. Adjacent units of either owner with Projectiles gain +1 Bow damage and range. |
-| Guinea Pig Berserker | Starting or Front, 4H | Own Deploy grants +1 Soul. Own Bash grants +X Soul using the target maximum life at declaration. Choose and spend positive X Souls to Walk up to X without AS, then gain +X/+X through enemy End. |
+| Guinea Pig Berserker | Starting or Front, 4H | Own Deploy grants +2 Soul. Own Charge grants +X Soul using the target maximum life at declaration. Choose and spend positive X Souls to Walk up to X with [S], then gain +X/+X through enemy End. |
 | Mara Merchant | Any region type, 1H | Shield 2 and +3 Control. May also deploy in enemy-controlled regions. |
-| Beaver Engineer | Starting or Front, 3H | Cannon 1/3. [] -1 counter from an adjacent unit of either owner, then Disable one friendly hand card and one enemy hand card. Pays neither A nor S. |
+| Beaver Engineer | Starting or Front, 3H | Cannon 1/3. [S] -1 counter from an adjacent unit of either owner, then Disable one friendly hand card and one enemy hand card. |
 | Marmot Crossbowman | Starting or Intermediate, 1H | Spend one of its own Projectiles with the ordinary AS cost to use Bow 1/3. Own Deploy grants two Projectiles. Each own Hit adds one permanent Bow damage and range. |
 | Red Squirrel Paladin | Opponent-side Intermediate, 3H | [S] Bow 2/2. [S] Shield 1 to enemy hero: Shield 2 to a friend in Bash. |
 | Jerboa Pirate | Front, 2H | [AS] Walk 3 must select an enemy landing when a legal Bash is reachable. Other deployed friends gain +1 Walk range. |
@@ -49,7 +49,7 @@ Each paid Berserker modifier grant stacks and expires independently at enemy End
 
 For example, the Berserker pays with `Verbs.decrement_choice()` against its
 Soul property. Both the Walk and timed modifier verbs take the same
-`RuleNumber.paid_amount(0)`. They do not read the Soul counter again after
+`RuleNumber.paid_amount(1)`. They do not read the Soul counter again after
 payment. The Alchemist uses `paid_amount(1)`, the second cost in its AS plus
 Sacrifice bundle.
 
@@ -63,12 +63,12 @@ Ordinary actions pay **[AS]**. **[S]** pays self-Stun without a player action.
 | Beaver Bard | Intermediate or Front, 2H | Walk 2 and enemy-only Push 1/2. Friend Bashes from an adjacent hex → it gets +1 Shield and +1 Mshield. |
 | Chinchilla Druid | Intermediate or Front, 2H | [S]: Walk 2 and Mend 1/2. Every other wounded deployed friend has +2 live regional strength wherever it stands. |
 | Dormouse Bard | Intermediate, 1H | Walk 2. [S]: Return an adjacent friend. Another unit Returns: you may move a friend to the returned unit's former hex. |
-| Guinea Pig Jester | Intermediate, 2H | Walk 2 and +1 Soul on own Deploy. [] -1 Soul: Double all counters on another deployed unit. This unit is attacked → Flee. |
+| Guinea Pig Jester | Intermediate, 2H | Walk 2 and +1 Soul on own Deploy. [S] -1 Soul: Double all counters on an adjacent unit. |
 | Hedgehog Cleric | Starting, 3H | Implicit Walk 1. Give 1 Mshield to a friend at any distance. Friend with 1+ Mshield survives a physical attack → +2 Shield on it. |
 | Hedgehog Musketeer | Front, 2H | Walk 1 and +2 Projectiles on own Deploy. [AS] and one Projectile pays for Cannon 2/3. This unit uses Cannon → each friend on its line gets +2 Shield and Flees. |
-| Lemming Monk | Intermediate, 1H | Walk 2. [S] -1 Stun from an adjacent friend → +1 Stun on an enemy. While the deployed enemy hero has at least five Stun, the Monk supplies +1 action. |
+| Lemming Monk | Intermediate, 1H | Walk 2. [S] -1 Stun from an adjacent friend → +1 Stun on an enemy within two. While the deployed enemy hero has at least five Stun, the Monk supplies +1 action. |
 | Mara Witch | Intermediate, 1H | Walk 1 and Fire 1/3. [S] Disable a friendly hand card to give 2 Ember to a deployed friend within 2, including SELF. |
-| Otter Blacksmith | Intermediate, 3H | Walk 1 and self Shield 2. −1 Shield → +2 Projectiles on an adjacent friend. |
+| Otter Blacksmith | Intermediate, 3H | Walk 1 and self Shield 2. [AS] −1 Shield → +2 Projectiles on a friend within two. |
 
 ### Timing and choices
 
@@ -84,11 +84,7 @@ Ordinary actions pay **[AS]**. **[S]** pays self-Stun without a player action.
   Return hex must be vacant at capture and commit, including after Summoner
   replacements. Neither the Return nor the relocation has a distance limit.
   Each relocation is optional and uses the captured destination.
-- Jester checks the original Bow/Fire victim, any affected Cannon line hex,
-  or the exact Bash defender. Flee 2 follows a free Walk path into a vacant
-  destination. The trigger pays neither Soul nor activity and can repeat.
-  An Instant attack waits for the captured Flee to finish. Cannon still hits current line
-  occupants and can hit the Jester again if it ends on the line.
+- Jester can double counters on either side at distance one. Attacks do not trigger Flee.
 - Cleric checks the surviving friend's stored Mshield after Bow, Gore or Bash
   contact. The friend gains +2 Shield without healing. Musketeer captures
   each friend on its Cannon line at declaration and grants +2 Shield before
@@ -113,7 +109,7 @@ Ordinary actions pay **[AS]**. **[S]** pays self-Stun without a player action.
 
 For example, an enemy Returns across the board. The Bard may move a distant
 friend to that vacant hex. Jerboa King observes this as **is moved**.
-A Jester's own Flee 2 counts as **moves**.
+
 
 
 Focused regressions live in `tests/frontier_units_test.tscn`. The roster sweep

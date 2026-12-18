@@ -77,11 +77,11 @@ func test_tamia_and_both_disable_triggers() -> void:
 	var commander := plain(1, 5)
 	commander.type = Enum.type.HERO
 	Match.players[1].selected_hero_id = commander.iun
-	check(Match.rules_runner.submit(tamia.effects[1], TargetRef.unit(tamia.iun)), "Tamia submits its reserve conversion")
+	check(Match.rules_runner.submit(tamia.effects[1], TargetRef.unit(tamia.iun)) and choose(TargetRef.unit(tamia.iun)), "Tamia submits its reserve conversion")
 	check(not choose(TargetRef.unit(hero.iun)) and not choose(TargetRef.unit(enemy.iun)), "Tamia excludes heroes and enemy hand cards")
 	check(choose(TargetRef.unit(reserve.iun)), "Tamia selects a friendly non-hero in hand")
 	check(reserve.t_state == Enum.t_state.DEFEATED and reserve.actual_life == 5, "Disable preserves health while moving hand to defeated")
-	check(Match.players[1].deployments_remaining == 4 and Match.players[1].actions_remaining == 10 and tamia.active and tamia._counter_value(&"stun") == 0, "Tamia spends only the hand card")
+	check(Match.players[1].deployments_remaining == 4 and Match.players[1].actions_remaining == 10 and not tamia.active and tamia._counter_value(&"stun") == 1, "Tamia spends the hand card and self-Stun")
 	check(red.effective_action_values(&"cannon", [2, 2]) == [3, 3] and red.actual_life == 2, "Friendly Disable raises Cannon damage and range")
 	check(blue.actual_life == 3 and blue.max_life == 3 and blue.action_counter(UnitInfo.CANNON_DAMAGE_COUNTER) == 0, "The same Disable grows opposing Mara's health rather than Cannon")
 	check(not events.any(func(event: EffectEvent) -> bool: return event.action in [&"die", &"return_to_hand"]), "Disable does not invent death or Return triggers")
@@ -98,7 +98,7 @@ func test_tamia_eligibility() -> void:
 	check(not Match.rules_runner.command_available(tamia.effects[1], TargetRef.unit(tamia.iun)) and tamia.active, "No hand recipient does not pay or offer Tamia's action")
 	var temple := plain(1, -1)
 	temple.type = Enum.type.TEMPLE
-	check(Match.rules_runner.submit(tamia.effects[1], TargetRef.unit(tamia.iun)) , "A friendly temple makes conversion available")
+	check(Match.rules_runner.submit(tamia.effects[1], TargetRef.unit(tamia.iun)) and choose(TargetRef.unit(tamia.iun)), "A friendly temple makes conversion available")
 	check(not choose(TargetRef.unit(deployed.iun)) and not choose(TargetRef.unit(defeated.iun)), "Tamia excludes deployed and defeated friends")
 	check(choose(TargetRef.unit(temple.iun)) and temple.t_state == Enum.t_state.DEFEATED, "A non-hero temple in hand can be disabled")
 
@@ -110,7 +110,7 @@ func test_mara_life_and_non_triggers() -> void:
 	var enemy := plain(2, -1)
 	Action.disable(TargetRef.unit(explorer.iun), TargetRef.unit(enemy.iun))
 	check(mara.actual_life == 3 and mara.max_life == 3, "Enemy Disable grants +1 current/+1 maximum life")
-	check(explorer.counter_modifiers() == Vector2i(1, 1), "Applied Mara growth activates the existing life-increase engine")
+	check(explorer.counter_modifiers() == Vector2i(1, 0), "Applied Mara growth activates the existing life-increase engine")
 	var friend := plain(1, 2)
 	Action.return_to_hand(TargetRef.unit(explorer.iun), TargetRef.unit(friend.iun))
 	Match.defeat(TargetRef.unit(friend.iun))

@@ -57,17 +57,6 @@ static func reed_archer_sharpen_trigger() -> Effect:
 		Selectors.Self.new(), Effect.Phrase.TargetMode.ALL)
 	return Effect.on_event(wound, upgrade)
 
-## Builds Squirrel King's +1 current-life restoration when Fire is declared, before attack resolution.
-## CardCatalogue.squirrel_king() installs it; RulesRunner captures the target-stage event
-## and automatically applies ALL on SELF as a command followup. Mend clamps at max life.
-static func squirrel_king_kindle_trigger() -> Effect:
-	var any_hex := QuerySelector.new(TargetRef.Kind.HEX)
-	var fire := Effect.EventPhrase.observe(&"fire", Selectors.Self.new(), any_hex,
-		TargetRef.Kind.UNIT, TargetRef.Kind.HEX, &"target")
-	var heal := Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.mend(1, 0),
-		Selectors.Self.new(), Effect.Phrase.TargetMode.ALL)
-	return Effect.on_event(fire, heal)
-
 ## Builds Thunder Toad's hostile-Stun trigger: lose one current life and gain one max life.
 ## CardCatalogue.thunder_toad() installs it; self-Stun activity costs do not qualify as hostile targets.
 ## ALL applies the fixed SELF adjustment without blocking the Stun command's followups on a target click.

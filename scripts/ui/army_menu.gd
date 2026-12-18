@@ -342,7 +342,7 @@ func _inspect_unit(key: String) -> void:
 	info_panel.show()
 
 ## Editor construction indexes shared descriptions and icon action names, including implicit Walk, without resolving targets.
-## BBCode is stripped after icons are named so formatting cannot hide searchable actions.
+## Decode literal cost brackets after stripping formatting. Append aliases without splitting displayed words.
 func _searchable_rules(unit: UnitInfo, lines: PackedStringArray) -> String:
 	var text := unit.name + " " + String(Enum.type.keys()[unit.type]) + " " + " ".join(lines)
 	for effect in unit.effects:
@@ -352,12 +352,15 @@ func _searchable_rules(unit: UnitInfo, lines: PackedStringArray) -> String:
 	for action in RuleGuide.ENTRIES:
 		var path := GameIcons.action_path(StringName(action))
 		if not path.is_empty(): text = text.replace(path, " " + str(action) + " ")
-	for action in EffectText.ACTIONS:
-		text = text.replace(EffectText.ACTIONS[action], " " + str(action) + " ")
 	var tags := RegEx.new()
-	tags.compile("\\[[^\\]]*\\]")
-	text = tags.sub(text, " ", true).to_lower()
-	return text.replace("move", "move walk")
+	tags.compile("\\[(?!lb\\]|rb\\])[^\\]]*\\]")
+	text = tags.sub(text, "", true).replace("[lb]", "[").replace("[rb]", "]")
+	var aliases := PackedStringArray()
+	for action in EffectText.ACTIONS:
+		if text.contains(EffectText.ACTIONS[action]):
+			aliases.append(str(action))
+	text = (text + " " + " ".join(aliases)).to_lower()
+	return text + " walk" if text.contains("move") else text
 
 ## Search text_changed requires each space-separated term to match, ignoring case and preserving all selected identities.
 ## Clearing search restores every row; searching dismisses any stale inspected card and explains an empty list.

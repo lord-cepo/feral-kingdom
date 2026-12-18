@@ -60,8 +60,7 @@ static func unit_lines(unit: UnitInfo, highlighted: Array = []) -> PackedStringA
 			lines.append(state.label)
 			continue
 		if state is StateModifier.DeploymentDifference:
-			var difference := state.evaluate(RuleContext.new(TargetRef.unit(unit.iun))).x
-			lines.append("+X/[color=#c084fc]+0[/color], X = %s minus %s (%+d)" % [_owner_color("deploy", unit.player), _owner_color("enemy deploy", 3 - unit.player), difference])
+			lines.append("+X/[color=#c084fc]+0[/color], X = %s minus %s" % [_owner_color("deploy", unit.player), _owner_color("enemy deploy", 3 - unit.player)])
 			continue
 		var text := _modifiers(state.physical, state.magical)
 		if state.condition != null: text = "while %s: %s" % [_condition(state.condition, "this unit", unit), text]
@@ -82,7 +81,7 @@ static func unit_lines(unit: UnitInfo, highlighted: Array = []) -> PackedStringA
 static func _passive_text(key: StringName) -> String:
 	match key:
 		&"enemy_control_deploy": return "May deploy in enemy-controlled regions"
-		&"must_bash": return "Must Charge when able to Walk into an enemy"
+		&"must_bash": return "Must Charge when able to"
 	return _plain(key)
 
 ## UnitInfo.effect_options and property-choice menus name one copyable definition without exposing runtime keys or BBCode markup.
@@ -107,6 +106,13 @@ static func effect_option_text(option: EffectOption, unit: UnitInfo) -> String:
 ## A counter removed from an enemy and awarded to SELF is described as a transfer, retaining its authored resource/activity payment.
 ## Authored clauses share the same two protection icons as generated action rows.
 static func describe_effect(effect: Effect, unit: UnitInfo = null) -> String:
+	var text := _description(effect, unit)
+	if effect != null and effect.consequence is Effect.ConsequencePhrase and effect.consequence.has_sticker(ActionSticker.Kind.KINDLE):
+		text += "\nKindle"
+	return text
+
+## Shared command and trigger formatter keeps the keyword on the same highlighted rule as its Fire.
+static func _description(effect: Effect, unit: UnitInfo) -> String:
 	if effect == null: return "Missing effect."
 	if not effect.rule_text.is_empty():
 		var authored := effect.rule_text.replace("Mshield", _action(&"mshield", unit)).replace("Shield", _action(&"shield", unit))
@@ -117,14 +123,14 @@ static func describe_effect(effect: Effect, unit: UnitInfo = null) -> String:
 			and effect.consequence.verb.user_params[0] is RuleBinding and effect.cost is Effect.CostBundle:
 		for payment: Effect.CostPhrase in effect.cost.phrases:
 			if payment.verb.name == &"decrement" and payment.target is Selectors.CountersOf:
-				return _payment_text(effect.cost, unit, effect.cost_label, not effect.is_action_free()) + ": +1 counter of the same kind"
+				return _payment_text(effect.cost, unit, effect.cost_label, not effect.is_action_free()) + ": +1 counter"
 	if effect.event != null and effect.event.observed_action in [&"move", &"shifted"] and effect.consequence is Effect.ConsequencePhrase \
 			and effect.consequence.verb.name == &"grant_modifiers" and effect.event.subject is QuerySelector \
 			and effect.event.subject.relative_owner == Enum.YOU and effect.consequence.target is Selectors.Reference \
 			and effect.consequence.target.anchor == Selectors.Anchor.EVENT_SUBJECT and effect.condition == null \
 			and effect.cost == null and effect.policy != Effect.Policy.OPTIONAL:
 		var values: Array = effect.consequence.verb.user_params
-		return "friend is moved: it has %s until enemy End" % _modifiers(values[0], values[1]) if effect.event.observed_action == &"shifted" else "friends that move have %s until End" % _modifiers(values[0], values[1])
+		return "friend is moved: it gets %s until enemy End" % _modifiers(values[0], values[1]) if effect.event.observed_action == &"shifted" else "friends that move have %s until End" % _modifiers(values[0], values[1])
 	if effect.event == null and effect.consequence is Effect.ConsequenceSequence and effect.consequence.phrases.size() == 2 \
 			and effect.consequence.phrases[0].verb.name == &"disable" and effect.consequence.phrases[1].verb.name == &"grant_deployments":
 		return _payment_text(effect.cost, unit, effect.cost_label, not effect.is_action_free()) + " " \
@@ -156,7 +162,9 @@ static func describe_effect(effect: Effect, unit: UnitInfo = null) -> String:
 		result = "if %s: %s" % [_condition(effect.condition, "this unit", unit), result]
 	if effect.cost != null:
 		var payment := _payment_text(effect.cost, unit, effect.cost_label, effect.event == null and not effect.is_action_free(), effect.event == null)
-		result = payment + ": " + result if effect.event == null else result + "; " + payment
+		if effect.event != null: result += "; " + payment
+		elif result.begins_with("if "): result = payment + " " + result
+		else: result = payment + ": " + result
 	elif effect.event == null and effect.cost == null and not effect.is_action_free():
 		result = "[lb]A[rb]: " + result
 	if _uses_paid_sacrifice_life(effect): result += ", X is the sacrificed unit's current life"
@@ -239,17 +247,19 @@ static func _marker(cost: RefCounted, label: StringName, consume_action: bool) -
 	return marker
 
 ## Authored text, hex summaries and parchment captions label commands without charging triggered consequences.
-## Compact labels for variable Cannon and resource-only Return include the payment before the action.
+## Compact labels retain written costs for variable amounts, conversions and paid Return.
 static func with_cost_marker(effect: Effect, text: String) -> String:
 	if effect.event != null or text.begins_with("[lb]"): return text
 	var marker := _marker(effect.cost, effect.cost_label, not effect.is_action_free())
 	if marker.is_empty() and effect.cost == null: return text
 	if effect.consequence is Effect.ConsequencePhrase:
 		var verb: Effect.Verb = effect.consequence.verb
-		if verb.name == &"cannon" and verb.user_params[0] is RuleNumber:
+		if verb.name in [&"cannon", &"fire", &"up_life"] and verb.user_params.any(func(value: Variant) -> bool: return value is RuleNumber):
 			return _payment_text(effect.cost, null, effect.cost_label, not effect.is_action_free()) + ": " + text
 		if effect.cost is Effect.CostPhrase and effect.cost.verb.name in [&"disable", &"return_to_hand", &"next_turn_actions"] and effect.is_action_free():
 			return _payment_text(effect.cost, null, effect.cost_label, false) + ": " + text
+		if effect.cost is Effect.CostBundle and verb.name in [&"return_to_hand", &"upgrade_fire", &"mshield", &"grant_deployments", &"change_counter"]:
+			return _payment_text(effect.cost, null, effect.cost_label, not effect.is_action_free()) + ": " + text
 		if verb.name == &"return_to_hand" and effect.cost is Effect.CostPhrase and effect.cost.verb.name == &"decrement":
 			return _payment_text(effect.cost, null, effect.cost_label, not effect.is_action_free()) + ": " + text
 	return "[lb]%s[rb] %s" % [marker, text]
@@ -275,7 +285,7 @@ static func compact_action(phrase: Effect.Phrase, unit: UnitInfo = null) -> Stri
 	if radius < 0: return ""
 	if name == &"reset": return "Reset within %d" % radius
 	if name in [&"shield", &"mshield"] and not values.is_empty():
-		return "+%d%s%s %d" % [values[0], markers, _action(name, unit), radius]
+		return "+%d%s%s" % [values[0], markers, _action(name, unit)] + (" %d" % radius if radius > 0 else "")
 	if name in [&"move", &"fly"] and not values.is_empty():
 		if radius != int(phrase.verb.user_params[0]): return ""
 		return "%s%s%s" % [markers, _action(name, unit), action_value(values[0], int(phrase.verb.user_params[0]))]
@@ -285,6 +295,7 @@ static func compact_action(phrase: Effect.Phrase, unit: UnitInfo = null) -> Stri
 		return "%s%s%s%s" % [action_value(values[0], int(phrase.verb.user_params[0])), markers, _action(name, unit), action_value(radius, printed_radius)]
 	if name in [&"bow", &"cannon", &"bomb_throw", &"gore", &"mend", &"stun", &"push", &"pull", &"push_bomb", &"pull_bomb"] and values.size() >= 2:
 		if radius != int(phrase.verb.user_params[1]): return ""
+		if name == &"mend": return "%s %d" % [life_change(values[0], 0, unit.player if unit != null else 1), radius]
 		return "%s%s%s%s" % [action_value(values[0], int(phrase.verb.user_params[0])), markers, _action(name, unit), action_value(values[1], int(phrase.verb.user_params[1]))]
 	if name == &"bomb_defuse": return "%s%s%d" % [markers, _action(name, unit), radius]
 	return ""
@@ -331,7 +342,7 @@ static func _steps(definition: RefCounted, unit: UnitInfo, compact: bool = false
 				and first.target_mode == Effect.Phrase.TargetMode.ALL and second.target_mode == Effect.Phrase.TargetMode.ALL \
 				and not first.optional and not second.optional:
 			var sign_prefix := "+"
-			return "%s%d %s and %s%d %s to this unit" % [sign_prefix, first.verb.user_params[0], _action(&"shield", unit),
+			return "%s%d %s and %s%d %s" % [sign_prefix, first.verb.user_params[0], _action(&"shield", unit),
 				sign_prefix, second.verb.user_params[0], _action(&"mshield", unit)]
 	if definition is Effect.ConsequenceSequence and definition.phrases.size() == 2 \
 			and definition.phrases[0].verb.name == &"choose_upgrade_unit" and definition.phrases[1].verb.name == &"upgrade_ability":
@@ -369,10 +380,10 @@ static func _paired_modifiers(first: Effect.ConsequencePhrase, second: Effect.Co
 		deltas.append(_signed_parameter(phrase.verb.user_params[0]))
 	if keys[0] == keys[1] or first.target_mode != second.target_mode: return ""
 	var physical_index := 0 if keys[0] == UnitInfo.PHYSICAL_COUNTER else 1
-	return "%s/[color=#c084fc]%s[/color] to itself" % [deltas[physical_index], deltas[1 - physical_index]]
+	return "%s/[color=#c084fc]%s[/color]" % [deltas[physical_index], deltas[1 - physical_index]]
 
 ## Formats symbol-only operations with explicit participants for nontrivial effects; normal actions can use compact_action().
-## _steps() preserves targets, optionality and lifetimes; life changes put the heart between signed current/max deltas without upgrade colors.
+## _steps() preserves targets, optionality and lifetimes; life changes put the heart after signed current/max deltas without upgrade colors.
 ## Uses shared PixelLab icons for action and life-upgrade clauses; descriptions always show an unlit bomb.
 ## Deployment resource grants use the compact signed wording requested for player-resource consequences.
 ## Reset, Copy and one-shot next-turn action grants retain their distinct card keywords rather than hiding their semantics in generic counter text.
@@ -419,7 +430,7 @@ static func _phrase(phrase: Effect.Phrase, unit: UnitInfo, compact: bool = false
 		&"defeat_enemy": action = "defeat an enemy"
 		&"upgrade_fire": action = "+1 Fire damage to itself"
 		&"grant_next_fire": action = "%s for %s's next Fire" % ["Pierce" if params[0] == &"pierce" else "Instant", target]
-		&"deploy_returned_hex": action = "deploy a friend on the returned unit's former hex"
+		&"deploy_returned_hex": action = "deploy a friend there"
 		&"choose_counter":
 			var hosts := _selector(phrase.target.input, unit) if phrase.target is Selectors.CountersOf else target
 			action = "choose up to %d counters of one kind from %s" % [phrase.verb.amount_limit, hosts]
@@ -473,7 +484,7 @@ static func _phrase(phrase: Effect.Phrase, unit: UnitInfo, compact: bool = false
 				action = "%s to %s until End" % [_action_grant(params[0], params[1]), target]
 		&"grant_modifiers": action = "%s to %s until %sEnd" % [_modifiers(params[0], params[1]), target, "enemy " if params.size() > 2 and params[2] else ""]
 		&"up_life":
-			if params.size() >= 2: action = "%s to %s" % [life_change(int(params[0]), int(params[1]), unit.player if unit != null else 1), target]
+			if params.size() >= 2: action = "%s to %s" % [life_change(params[0], params[1], unit.player if unit != null else 1), target]
 		&"move":
 			if params[0] is RuleNumber: action = "Walk " + params[0].symbol
 			else: action = markers + action + " to " + target
@@ -487,21 +498,24 @@ static func _phrase(phrase: Effect.Phrase, unit: UnitInfo, compact: bool = false
 			action += " to " + target
 	if not params.is_empty() and params[0] is RuleNumber and name in [&"bow", &"fire", &"cannon", &"stun"]:
 		action = "%s%s%s%d" % [params[0].symbol, markers, _action(name, unit), phrase.target.printed_range] if phrase.target is Selectors.BowTargets else "%s%s%s to %s" % [params[0].symbol, markers, _action(name, unit), target]
+	if name == &"fire" and params[0] is RuleNumber and phrase.target is DistanceSelector:
+		action = "%s%s%s%d" % [params[0].symbol, markers, _action(name, unit), phrase.target.distance]
 	if name == &"cannon" and params[1] is RuleNumber:
 		action = params[0].symbol + markers + _action(name, unit) + params[1].symbol
 	if name == &"bow" and phrase.target is Selectors.HexOf and phrase.target.input is Selectors.Reference and phrase.target.input.anchor == Selectors.Anchor.EVENT_SUBJECT:
-		action = "%d%s%s to that enemy" % [values[0], markers, _action(name, unit)]
+		action = "%d%s%s to it" % [values[0], markers, _action(name, unit)]
 	if name == &"mshield": action = "[color=#c084fc]%s[/color]" % action
 	if name == &"bomb_throw" and phrase.target is Selectors.EventHex and phrase.target.key == &"origin_hex":
 		action = "%d%s%s on its previous hex" % [values[0], markers, _action(name, unit)]
 	if not _is_self(phrase.subject): action = "%s: %s" % [_selector(phrase.subject, unit), action]
+	if _is_self(phrase.subject): action = action.replace(" to itself", "")
 	if phrase.optional: action = "you may " + action
 	return action
 
-## Hover clauses and action buttons share signed current-heart-maximum life-change notation, with no magenta upgrade styling.
+## Hover clauses and action buttons share signed current/maximum then heart life-change notation, with no magenta upgrade styling.
 ## Both numbers are always explicit, including zero; this describes an effect, not the unit's current modified health display.
-static func life_change(actual_delta: int, maximum_delta: int, owner: int = 1, size: int = 32) -> String:
-	return "%+d%s%+d" % [actual_delta, GameIcons.bb(&"heart", owner, size), maximum_delta]
+static func life_change(actual_delta: Variant, maximum_delta: Variant, owner: int = 1, size: int = 32) -> String:
+	return "%s/%s %s" % [_signed_parameter(actual_delta), _signed_parameter(maximum_delta), GameIcons.bb(&"heart", owner, size)]
 
 ## Numeric previews use zero for symbolic event values; descriptions retain their printed symbol separately and runtime bindings capture the actual event amount.
 static func _numeric(value: Variant) -> int:
@@ -659,7 +673,7 @@ static func _event(event: Effect.EventPhrase, unit: UnitInfo) -> String:
 		if event.subject is QuerySelector:
 			if event.subject.relative_owner == Enum.YOU: text = "at your " + _plain(name)
 			elif event.subject.relative_owner == Enum.OPP: text = "at your opponent's " + _plain(name)
-	elif name == &"life_increase": text = actor + " +X" + _action(&"heart", unit) + "+Y (at least one is positive)"
+	elif name == &"life_increase": text = actor + " +X/+Y " + _action(&"heart", unit) + " (at least one is positive)"
 	elif name == &"bomb_hit": text = target + " is hit by " + _action(&"bomb_throw", unit)
 	elif name == &"disable": text = target + " is disabled"
 	elif name == &"sacrifice": text = target + " is sacrificed"
@@ -671,12 +685,12 @@ static func _event(event: Effect.EventPhrase, unit: UnitInfo) -> String:
 	elif name == &"bash" and event.detail_constraints.get("defender_fled", false):
 		return _owner_color("enemy", 3 - unit.player if unit != null else 0) + " flees from this unit"
 	elif name == &"bash":
-		if _is_self(event.target): text = "this unit Endures"
+		if _is_self(event.target): text = "this unit defends"
 		elif _is_self(event.subject): text = "this unit Charges"
 		else: text = actor + " Charges " + target
 	elif name in [&"hit", &"wound"]: text = "%s %s %s" % [actor, "hits" if name == &"hit" else "wounds", target]
 	elif name == &"stun": text = actor + " Stuns " + target
-	elif name == &"deploy" and _is_self(event.subject): text = "this unit deploys"
+	elif name == &"deploy" and _is_self(event.subject): text = "deploy"
 	elif name == &"move" and _is_self(event.subject): text = "this unit " + _action(name, unit)
 	else:
 		var actions := PackedStringArray()
@@ -714,6 +728,7 @@ static func _condition(value: Condition, subject: String, unit: UnitInfo) -> Str
 	if value is Condition.Wounded: return subject + " is wounded"
 	if value is Condition.BashingEnemyHero: return subject + " is Bashing an enemy hero"
 	if value is Condition.BashingEnemy: return subject + " is Bashing"
+	if value is Condition.Charging: return subject + " is charging"
 	if value is Condition.Bashing: return subject + " is Bashing"
 	if value is Condition.Active: return subject + (" is active" if value.expected else " is inactive")
 	if value is Condition.Deployed: return subject + " is deployed"
@@ -762,11 +777,11 @@ static func _continuous(aura: ContinuousEffect, unit: UnitInfo) -> String:
 	if modifier_only:
 		if aura.recipient_condition is HeroCatalogue.Loaded: recipients += " with one or more projectiles"
 		elif aura.recipient_condition is SynergyRules.OnUnlitBomb: recipients += " over bombs"
-		elif aura.recipient_condition is SynergyRules.PhysicalAtLeast: recipients += " with +%d or more physical" % aura.recipient_condition.minimum
+		elif aura.recipient_condition is SynergyRules.PhysicalAtLeast: recipients += " with %d+ physical" % aura.recipient_condition.minimum
 		elif aura.recipient_condition != null and not aura.recipient_condition is Condition.Bashing: recipients += " that " + _condition(aura.recipient_condition, "they", unit)
 		text = recipients + " have " + " and ".join(outputs)
 	elif aura.recipient_condition is SynergyRules.PhysicalAtLeast:
-		text = recipients + " with +%d or more physical have " % aura.recipient_condition.minimum + " and ".join(outputs)
+		text = recipients + " with %d+ physical have " % aura.recipient_condition.minimum + " and ".join(outputs)
 	elif aura.source_condition == null and aura.recipient_condition == null:
 		text = recipients + " have " + " and ".join(outputs)
 	if aura.contributions.size() == 1 and aura.contributions[0].kind == Contribution.Kind.PLAYER_ACTIONS:
@@ -842,7 +857,6 @@ static func _qualifiers(phrase: Effect.Phrase) -> String:
 	var labels := PackedStringArray()
 	if instant: labels.append("F")
 	if pierce: labels.append("P")
-	if phrase.has_sticker(ActionSticker.Kind.KINDLE): labels.append("K")
 	return "".join(labels)
 
 ## Identifies fixed single bindings so descriptions do not imply group selection for SELF/property anchors.

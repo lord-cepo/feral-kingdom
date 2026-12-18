@@ -91,10 +91,11 @@ func test_explorer() -> void:
 	var friend := add(CardCatalogue.rat_warrior(1), 1)
 	var enemy := add(CardCatalogue.rat_warrior(2), 2)
 	check(Action.up_life(TargetRef.unit(friend.iun), TargetRef.unit(friend.iun), 1, 2), "Friendly life effect resolves")
-	check(explorer.counter_modifiers() == Vector2i(1, 2), "Explorer receives captured +X/+Y from positive life components")
+	check(explorer.counter_modifiers() == Vector2i(2, 0), "Explorer receives physical equal to maximum growth")
 	Action.up_life(TargetRef.unit(friend.iun), TargetRef.unit(friend.iun), -1, 0)
+	Action.up_life(TargetRef.unit(friend.iun), TargetRef.unit(friend.iun), 1, 0)
 	Action.up_life(TargetRef.unit(enemy.iun), TargetRef.unit(enemy.iun), 1, 1)
-	check(explorer.counter_modifiers() == Vector2i(1, 2), "Explorer ignores reductions and enemy increases")
+	check(explorer.counter_modifiers() == Vector2i(2, 0), "Explorer ignores reductions and enemy increases")
 	check(explorer.deploy_regions == [Enum.region.STARTING, Enum.region.FRONT], "Explorer's SF regions are explicit")
 
 ## Doctor collects its fixed costs without a picker, then requires an explicit friendly recipient even with one legal choice.
@@ -203,13 +204,15 @@ func test_wild_mouse() -> void:
 	var mouse := add(CardCatalogue.wild_mouse(1), 0)
 	var enemy := add(CardCatalogue.rat_warrior(2), 1)
 	check(Match.rules_runner.submit(mouse.effects[0], TargetRef.unit(mouse.iun)), "Borrow Soul begins with a player cost choice")
-	check(choose(TargetRef.player(2)), "Borrow Soul explicitly pays the opponent's next-turn action")
-	check(mouse._counter_value(&"Soul") == 2 and mouse.active and Match.players[2].next_turn_actions == 1, "C grants two Soul without self-Stun and schedules enemy bonus")
+	check(choose(TargetRef.unit(mouse.iun)) and choose(TargetRef.player(2)), "Borrow Soul explicitly pays the opponent's next-turn action")
+	check(mouse._counter_value(&"Soul") == 2 and not mouse.active and Match.players[2].next_turn_actions == 1, "C grants two Soul with self-Stun and schedules enemy bonus")
 	Match.start_turn(2)
 	check(Match.players[2].actions_remaining == Match.players[2].action_allowance + 1 and Match.players[2].next_turn_actions == 0, "Enemy action bonus is consumed once at the enemy Start")
 	Match.active_player = 1
 	Match.phase = Match.Phase.ACTION
 	Match.players[1].actions_remaining = 5
+	mouse.active = true
+	mouse._change_action_counter(UnitInfo.STUN_COUNTER, -1)
 	enemy.actual_life = 1
 	check(Match.rules_runner.submit(mouse.effects[2], TargetRef.unit(mouse.iun)), "Soul Reset is payable")
 	pay_bundle(mouse, &"Soul")

@@ -33,16 +33,12 @@ static func soul_on_return() -> Effect:
 	return Effect.on_event(returned, Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.change_counter(1),
 		Selectors.PropertyOf.new(Selectors.Self.new(), &"Soul"), Effect.Phrase.TargetMode.ALL))
 
-## Rat Warrior exchanges two Soul counters and ordinary activity for one owner deployment; CostBundle preflights both payments atomically.
+## Rat Warrior converts two Souls and self-Stun into one deployment without consuming an action.
 static func soul_deployment() -> Effect:
 	var owner := QuerySelector.new(TargetRef.Kind.PLAYER)
 	owner.relative_owner = Enum.YOU
-	var cost := Effect.CostBundle.new([Collection.action_cost(), Effect.CostPhrase.new(Selectors.Self.new(),
-		Verbs.decrement(2), Selectors.PropertyOf.new(Selectors.Self.new(), &"Soul"))])
-	var effect := Effect.new(cost, null, Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.grant_deployments(1), owner, Effect.Phrase.TargetMode.ALL))
-	effect.cost_label = &"C"
-	effect.condition = Condition.All.new([Condition.Active.new(), Condition.CounterAtLeast.new(&"Soul", 2)])
-	return effect
+	return SynergyRules.command(SynergyRules.phrase(Verbs.grant_deployments(1), owner, true),
+		1, false, SynergyRules.spend(&"Soul", 2))
 
 ## Swordsman observes only a dodge where it was the Bash attacker and its original defender was the leaving participant.
 ## Flee explicitly observes the cancelled encounter; generic attack triggers continue to reject cancellations.

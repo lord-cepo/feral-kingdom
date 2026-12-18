@@ -19,6 +19,8 @@ var value_horizon := VALUE_ROLLOUT_LIMIT
 var minimum_advantage := 0.0
 var checkpoint: Snapshot
 var suffix: Array[Dictionary] = []
+var settled_steps := 0
+var live_root: Dictionary = {}
 var rejected := false
 var roster_ids := [0, 1]
 var pairings := [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]]
@@ -52,9 +54,47 @@ func _start_game(full_army: bool, tie: int) -> Dictionary:
 	return harness.decision()
 
 
+## _play calls this before a scheduled search. A settled root can be saved directly.
+## For a pending picker, replay the committed prefix once to reach the last boundary.
+## The first search restore will then reconstruct only the in-flight choices.
+func _prepare_search(current: Dictionary) -> bool:
+	live_root = {}
+	if not Match.rules_runner.busy():
+		if checkpoint != null and suffix.is_empty():
+			live_root = current
+			return true
+		var root := harness.checkpoint()
+		if root != null:
+			live_root = current
+			checkpoint = root
+			suffix.clear()
+			settled_steps = 0
+			return true
+	if checkpoint == null: return false
+	if settled_steps == 0: return true
+	if not checkpoint.restore(): return false
+	for index in settled_steps:
+		# Only options already committed by this worker on this exact branch.
+		# Public replay and pending suffixes still validate through submit().
+		if not harness._apply(suffix[index].option): return false
+	var boundary := harness.checkpoint()
+	if boundary == null:
+		# A busy continuation can prevent capture. Restore the longer suffix instead.
+		return true
+	checkpoint = boundary
+	suffix = suffix.slice(settled_steps)
+	settled_steps = 0
+	return true
+
+
 ## Restores the search root from its latest settled checkpoint and the choices
 ## that led into the current picker. MCTS calls this before each simulation.
+## The first simulation can consume a newly saved live root without copying it back.
 func _restore() -> Dictionary:
+	if not live_root.is_empty():
+		var current := live_root
+		live_root = {}
+		return current
 	if not harness.restore_snapshot(checkpoint, suffix):
 		rejected = true
 		return {}
@@ -164,7 +204,7 @@ func _features(owner: int, diverse: bool) -> Array:
 	return features
 
 
-## Plays one game for _generate(). Refreshes checkpoints on the committed path
+## Plays one game for _generate(). Keeps one initial fallback for pending searches
 ## and labels observations only when an authoritative winner is known. Full
 ## benchmark games report deployment coverage and use no training rows. Their
 ## interval counts eligible decisions owned by the search seat, including its first.
@@ -173,6 +213,8 @@ func _features(owner: int, diverse: bool) -> Array:
 ## Paired games share a seeded opening draw. Record it for Watch Games.
 func _play(seed_value: int, budget: int, search_interval: int, mode: String, sampled: bool, guided: bool) -> Dictionary:
 	checkpoint = null
+	live_root = {}
+	settled_steps = 0
 	suffix.clear()
 	rejected = false
 	heuristic = Heuristic.new()
@@ -232,10 +274,10 @@ func _play(seed_value: int, budget: int, search_interval: int, mode: String, sam
 	for step in MAX_DECISIONS:
 		if current.is_empty() or rejected: break
 		if budget > 0 and not Match.rules_runner.busy():
-			var settled := harness.checkpoint()
-			if settled != null:
-				checkpoint = settled
-				suffix.clear()
+			if checkpoint == null:
+				checkpoint = harness.checkpoint()
+				if checkpoint != null: suffix.clear()
+			settled_steps = suffix.size()
 		var options: Array = current.options
 		var selected: Dictionary = options[0]
 		if options.size() > 1:
@@ -260,6 +302,9 @@ func _play(seed_value: int, budget: int, search_interval: int, mode: String, sam
 				preferred = opponent_heuristic.rank(current)
 			if scheduled:
 				if not order.is_empty(): guided_searches += 1
+				if not _prepare_search(current):
+					rejected = true
+					break
 				result = search.search(current, budget, _restore, _advance, _winner, rollout,
 					order, _rank_tree if guided else Callable(), _evaluate_value if value_model != null else Callable(),
 					value_horizon if value_model != null else Search.ROLLOUT_LIMIT)

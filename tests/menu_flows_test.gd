@@ -66,6 +66,17 @@ func _check_deck_picker() -> void:
 		keys.append(unit.uuid)
 	menu.decks = {"Previous army": {"size": 12.0, "units": keys}}
 	menu._navigate("Build")
+	menu._filter_units("Jerboa MOVED")
+	check(menu.checks["jerboa-king"].visible, "Walk aliases preserve Jerboa King's moved trigger")
+	var king: UnitInfo = menu.catalogue[0]
+	var markers: String = menu._searchable_rules(king, PackedStringArray(["[b][lb]S[rb][/b]"]))
+	check(markers.contains("[s]") and not markers.contains("[b]"), "Only literal brackets survive formatting")
+	menu._filter_units("[S]")
+	check(menu.checks.values().any(func(row: Control) -> bool: return row.visible),
+		"Standalone S costs are searchable")
+	check(not menu._searchable_rules(king, PackedStringArray(["[lb]AS[rb]"])).contains("[s]"),
+		"Combined AS costs do not match standalone S")
+	menu._filter_units("")
 	menu.saved.select(0)
 	menu.saved.item_selected.emit(0)
 	check(menu.army_rows.get_child_count() == 12 and menu.selected.size() == 12, "Selecting a legacy deck fills all 12 centre rows")

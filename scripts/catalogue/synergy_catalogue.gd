@@ -63,12 +63,12 @@ static func grey_squirrel_crossbowman(owner: int) -> UnitInfo:
 		1, true, SynergyRules.spend(UnitInfo.PROJECTILE_COUNTER, 1), true))
 	return unit
 
-## Pikeman contributes one live player action while bashing; Player retains spent actions independently to prevent Bash reentry refills.
+## The two-life Pikeman grants an action only as the attacker of a pending Bash.
 static func grey_squirrel_pikeman(owner: int) -> UnitInfo:
-	var unit := card(owner, "grey-squirrel-pikeman", "Grey Squirrel Pikeman", 3, [Enum.region.INTERMEDIATE])
+	var unit := card(owner, "grey-squirrel-pikeman", "Grey Squirrel Pikeman", 2, [Enum.region.INTERMEDIATE])
 	unit.effects.append(Collection.displacement(2, 2, true))
-	unit.continuous_effects.append(ContinuousEffect.while_self(Condition.Bashing.new(),
-		[Contribution.player_actions(1)], "+1 player action while bashing"))
+	unit.continuous_effects.append(ContinuousEffect.while_self(Condition.Charging.new(),
+		[Contribution.player_actions(1)], "+1 player action while charging"))
 	return unit
 
 ## Warrior earns Soul from every friendly Hit, including zero damage, then spends two on an in-range exact-ability +1/+0 upgrade.
@@ -104,15 +104,15 @@ static func grey_squirrel_musketeer(owner: int) -> UnitInfo:
 	unit.trigger_effects.append(award_on(&"wound", UnitInfo.PROJECTILE_COUNTER, 1))
 	return unit
 
-## Wizard observes every successful Reset and spends only one Soul to Return one adjacent unit of either owner.
+## Spend self-Stun and a Soul to Return one adjacent unit of either side.
 static func grey_squirrel_wizard(owner: int) -> UnitInfo:
 	var unit := card(owner, "grey-squirrel-wizard", "Grey Squirrel Wizard", 2, [Enum.region.STARTING])
 	SynergyRules.resource(unit, &"Soul")
 	var gain := award_on(&"reset", &"Soul", 1, QuerySelector.new())
-	gain.rule_text = "Any unit is Reset: +1 Soul."
+	gain.rule_text = "Any unit is reset: +1 Soul."
 	unit.trigger_effects.append(gain)
 	unit.effects.append(SynergyRules.command(SynergyRules.phrase(Verbs.return_to_hand(), DistanceSelector.new(1)),
-		0, false, SynergyRules.spend(&"Soul", 1)))
+		1, false, SynergyRules.spend(&"Soul", 1)))
 	return unit
 
 ## Warrior has its own magical protection and supplies an independent live +1 magical to friendly occupants of inert bomb hexes.
@@ -188,17 +188,16 @@ static func jerboa_pyromancer(owner: int) -> UnitInfo:
 		TargetRef.Kind.UNIT, TargetRef.Kind.HEX, &"target")
 	var reward := Effect.on_event(declaration, SynergyRules.phrase(SynergyRules.counter(UnitInfo.EMBER_COUNTER, 1),
 		SynergyRules.friends_within(1, true)))
-	reward.rule_text = "This unit uses Fire: +1 Ember to an adjacent friend."
+	reward.rule_text = "This unit Fire: +1 Ember to an adjacent friend."
 	unit.trigger_effects.append(reward)
 	return unit
 
-## Every other friendly actor grants Soldier one Mshield per Hit, including delayed attacks.
+## Each other friendly hitter receives its own temporary magical protection.
 static func jerboa_soldier(owner: int) -> UnitInfo:
 	var unit := card(owner, "jerboa-soldier", "Jerboa Soldier", 3, [Enum.region.STARTING, Enum.region.INTERMEDIATE])
 	unit.effects.append(Collection.displacement(1, 3))
 	var actors := OtherFriends.new()
-	actors.state = -1 # A queued attack can still hit after its owner leaves play.
-	unit.trigger_effects.append(award_on(&"hit", UnitInfo.TEMP_MAGICAL_COUNTER, 1, actors))
+	unit.trigger_effects.append(award_on(&"hit", UnitInfo.TEMP_MAGICAL_COUNTER, 1, actors, null, Selectors.Reference.new(Selectors.Anchor.EVENT_SUBJECT)))
 	return unit
 
 ## Courier's [S] command chooses any owner's in-range positive counter and moves up to two of that kind to another in-range unit.
@@ -220,7 +219,7 @@ static func marmot_halberdier(owner: int) -> UnitInfo:
 		Selectors.PropertyOf.new(Selectors.Self.new(), UnitInfo.MAGICAL_COUNTER), true)])
 	for step in effect.consequence.phrases:
 		step.verb.user_params[0] = RuleNumber.paid_amount(1)
-	effect.rule_text = "[lb]AS[rb] Sacrifice a friend within 2: this unit gains +X/+X, where X is the sacrificed unit's current life."
+	effect.rule_text = "[lb]AS[rb] Sacrifice a friend within 2: +X/+X, X = current life."
 	unit.effects.append(effect)
 	return unit
 

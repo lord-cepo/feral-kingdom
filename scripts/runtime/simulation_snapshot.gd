@@ -5,10 +5,14 @@ const MATCH_FIELDS := [
 	"props", "pending_attacks", "pending_bow_attacks", "pending_gore_attacks",
 	"pending_cannon_attacks", "bombs", "bashes", "sacrificed_heroes", "_transitioning",
 ]
+# capture_printed_state initializes each unit once. Return-to-hand clones its
+# original props and arrays, so branches can retain that baseline on the unit.
+static var _fields_by_script := {}
+
 const UNIT_FIELDS := [
 	"uuid", "name", "type", "player", "iun", "ihx", "t_state", "active",
 	"actual_life", "max_life", "max_life_changes", "control_bonus", "deploy_regions",
-	"deployment_enemy_side", "props", "printed_state", "effects", "trigger_effects",
+	"deployment_enemy_side", "props", "effects", "trigger_effects",
 	"state_effects", "continuous_effects", "timed_grants", "next_fire_stickers",
 	"ability_upgrades", "copied_effects", "trigger_turns", "last_displaced_turn",
 ]
@@ -89,6 +93,7 @@ func _write_fields(object: Object, state: Dictionary, copies: Dictionary) -> voi
 
 ## Copies mutable rules records in both directions, retaining aliases such as a copied
 ## passive's entry in props and its provenance record. Authored definitions are shared.
+## Cache field names per script across branches. Never share mutable record instances.
 func _copy_value(value: Variant, copies: Dictionary) -> Variant:
 	if value is Array:
 		var result: Array = value.duplicate()
@@ -101,10 +106,16 @@ func _copy_value(value: Variant, copies: Dictionary) -> Variant:
 	if value is Prop or value is TimedGrant or value is TargetRef or value is FireAttack \
 			or value is BowAttack or value is GoreAttack or value is CannonAttack or value is BombInfo or value is BashInfo:
 		if copies.has(value): return copies[value]
-		var result: Object = value.get_script().new()
+		var script: Script = value.get_script()
+		var result: Object = script.new()
 		copies[value] = result
-		for property in value.get_property_list():
-			if int(property.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE:
-				result.set(property.name, _copy_value(value.get(property.name), copies))
+		if not _fields_by_script.has(script):
+			var names: Array[StringName] = []
+			for property in value.get_property_list():
+				if int(property.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+					names.append(property.name)
+			_fields_by_script[script] = names
+		for field: StringName in _fields_by_script[script]:
+			result.set(field, _copy_value(value.get(field), copies))
 		return result
 	return value

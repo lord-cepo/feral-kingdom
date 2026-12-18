@@ -66,7 +66,9 @@ deployment regions, not current board availability. The builder assumes player 1
 
 Search accepts partial names and rule keywords, ignoring case. Each word must
 match: `rat fire` finds rats with Fire; `walk`, `bow`, and `reset` also work when
-an action is displayed as an icon. Clear the field to show the full catalogue.
+an action is displayed as an icon. `moved` finds Jerboa King. Literal cost
+markers work too, so `[S]` matches `[S]` but excludes cards with only `[AS]`.
+Clear the field to show the full catalogue.
 Filtering never removes selected units or changes the saved deck.
 
 Additional callers: `_build_editor` prepares `_searchable_rules` once per card

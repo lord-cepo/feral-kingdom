@@ -75,15 +75,15 @@ static func tamia_hunter(owner: int) -> UnitInfo:
 		AdventurerRules.counter_cost(SynergyRules.friends_within(1, true))))
 	return unit
 
-## Scout's [A] Walk is Tireless and its live action allowance follows enemy Starting geography, without requiring control.
+## Catalogue Walk 3 spends self-Stun only and leaves the player's action available.
 static func jerboa_scout(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "jerboa-scout", "Jerboa Scout", 1, [Enum.region.STARTING])
-	unit.effects.append(Collection.movement(1, false, true))
+	unit.effects.append(Collection.movement(3, false, false, true))
 	unit.continuous_effects.append(ContinuousEffect.while_self(AdventurerRules.EnemyStarting.new(),
 		[Contribution.player_actions(1)], "+1 action while on enemy Starting"))
 	return unit
 
-## The Witch upgrades her range-three Fire with one friendly Ember and no action or activity.
+## Fire damage grows after paying self-Stun and a friendly Ember.
 static func dormouse_witch(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "dormouse-witch", "Dormouse Witch", 2, [Enum.region.INTERMEDIATE])
 	unit.effects.append(Collection.movement(2, true))
@@ -92,7 +92,7 @@ static func dormouse_witch(owner: int) -> UnitInfo:
 		Selectors.PropertyOf.new(WoodlandRules.friends(), UnitInfo.EMBER_COUNTER))
 	var upgrade := Effect.Verb.new(&"upgrade_fire", AdventurerRules.upgrade_fire, AdventurerRules.can_upgrade_fire,
 		TargetRef.Kind.UNIT, TargetRef.Kind.UNIT)
-	unit.effects.append(SynergyRules.command(SynergyRules.phrase(upgrade, Selectors.Self.new(), true), 0, false, payment))
+	unit.effects.append(SynergyRules.command(SynergyRules.phrase(upgrade, Selectors.Self.new(), true), 1, false, payment))
 	return unit
 
 ## Warlock's action-free three-Stun command disables one friendly hand card atomically, then Revives a friendly defeated card.
@@ -103,23 +103,21 @@ static func rat_warlock(owner: int) -> UnitInfo:
 		3, false, AdventurerRules.disable_cost()))
 	return unit
 
-## Druid spends Soul to increase maximum life only; its two live modifiers are maximum minus printed two.
+## Druid converts X Souls and self-Stun into maximum life before its continuous bonus is evaluated.
 static func red_squirrel_druid(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "red-squirrel-druid", "Red Squirrel Druid", 2, [Enum.region.INTERMEDIATE])
 	SynergyRules.resource(unit, &"Soul")
-	unit.effects.append(SynergyRules.command(SynergyRules.phrase(Verbs.up_life(0, 1), Selectors.Self.new(), true),
-		0, false, SynergyRules.spend(&"Soul", 1)))
+	unit.effects.append(SynergyRules.grow_maximum(&"Soul"))
 	unit.state_effects.append(AdventurerRules.MaximumLife.new())
 	return unit
 
-## Alchemist earns one Soul per positive friendly Ember addition, regardless of amount, and pays only one Soul for Instant Fire.
+## Friendly Ember awards grant Soul. Spend X Souls and self-Stun for Instant Fire within three.
 static func chinchilla_alchemist(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "chinchilla-alchemist", "Chinchilla Alchemist", 1, [Enum.region.STARTING])
 	SynergyRules.resource(unit, &"Soul")
 	unit.trigger_effects.append(SynergyCatalogue.award_on(&"ember_added", &"Soul", 1, QuerySelector.new(), WoodlandRules.friends(),
 		null, Condition.EventPositive.new(&"amount")))
-	unit.effects.append(SynergyRules.command(SynergyRules.phrase(Verbs.fire(1, true), DistanceSelector.within(3)),
-		0, false, SynergyRules.spend(&"Soul", 1)))
+	unit.effects.append(SynergyRules.spend_x(&"Soul", SynergyRules.phrase(Verbs.fire(1, true), DistanceSelector.within(3)), 0))
 	return unit
 
 ## Monk's two ordinary protection commands reach any deployed friend, including SELF, with no printed range cap.
@@ -156,11 +154,11 @@ static func jerboa_jester(owner: int) -> UnitInfo:
 	unit.trigger_effects.append(Effect.on_event(event, shot, AdventurerRules.OwnRegion.new()))
 	return unit
 
-## Pirate's printed Fast uses the existing Bash policy; [A] Walk pays a player action without activity.
+## Catalogue Walk 2 spends self-Stun only and leaves the player's action available.
 static func rat_pirate(owner: int) -> UnitInfo:
 	var unit := SynergyCatalogue.card(owner, "rat-pirate", "Rat Pirate", 2, [Enum.region.INTERMEDIATE])
 	unit.deployment_enemy_side = true
-	unit.effects.append(Collection.movement(2, false, true))
+	unit.effects.append(Collection.movement(2, false, false, true))
 	passive(unit, &"fast")
 	return unit
 

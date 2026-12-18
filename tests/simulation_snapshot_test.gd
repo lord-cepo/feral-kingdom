@@ -16,6 +16,7 @@ func _ready() -> void:
 
 ## Checks that a checkpoint isolates mutable records and that the same decision
 ## suffix reconstructs a pending opponent-owned trigger on each branch.
+## Compare optimized menus and geometry with direct queries before branching.
 ## Use legacy setup because this two-card fixture explicitly tests hero deployments.
 func _run() -> void:
 	var first := CardCatalogue.squirrel_king(1)
@@ -25,6 +26,22 @@ func _run() -> void:
 		_finish()
 		return
 	var opening := harness.decision()
+	_check_spatial_queries()
+	var expected: Array[Dictionary] = []
+	for tile in Match.map:
+		if Match.can_deploy(first.iun, tile.hex_id):
+			expected.append({"kind": "deploy", "unit": first.iun, "hex": tile.hex_id})
+	_check(opening.options == expected, "Deployment menu matches authority in stable tile order")
+	var enemies := QuerySelector.new()
+	enemies.relative_owner = Enum.OPP
+	var pattern := Effect.EventPhrase.observe(&"deploy", enemies, QuerySelector.new(TargetRef.Kind.HEX),
+		TargetRef.Kind.UNIT, TargetRef.Kind.HEX)
+	var consequence := Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.change_counter(1),
+		Selectors.PropertyOf.new(Selectors.Self.new(), UnitInfo.PHYSICAL_COUNTER))
+	var trigger := Effect.new(null, pattern, consequence)
+	trigger.policy = Effect.Policy.OPTIONAL
+	first.trigger_effects.append(trigger)
+	var initial := harness.checkpoint()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 712
 	for draw in 8:
@@ -34,6 +51,14 @@ func _run() -> void:
 		_finish()
 		return
 
+	var worker := preload("res://tools/mcts_self_play.gd").new()
+	worker.checkpoint = initial
+	worker.suffix.append({"player": 1, "option": opening.options[0]})
+	worker.settled_steps = 1
+	var settled := harness.decision()
+	_check(worker._prepare_search(settled) and worker.suffix.is_empty(), "Search captures only the new settled root")
+	_check(worker._restore() == settled and worker._restore() == settled, "Live and restored search roots agree")
+	worker.free()
 	var physical := TargetRef.property(TargetRef.unit(0), UnitInfo.PHYSICAL_COUNTER)
 	Match.get_property(physical).value = 3
 	_add_counter(Match.players[1].props, "player_counter", Enum.p_target.PLAYER)
@@ -52,19 +77,11 @@ func _run() -> void:
 	queued.outcome = {"preview": {"amount": 2}}
 	Match.pending_attacks.append(queued)
 
-	var enemies := QuerySelector.new()
-	enemies.relative_owner = Enum.OPP
-	var pattern := Effect.EventPhrase.observe(&"deploy", enemies, QuerySelector.new(TargetRef.Kind.HEX),
-		TargetRef.Kind.UNIT, TargetRef.Kind.HEX)
-	var consequence := Effect.ConsequencePhrase.new(Selectors.Self.new(), Verbs.change_counter(1),
-		Selectors.PropertyOf.new(Selectors.Self.new(), UnitInfo.PHYSICAL_COUNTER))
-	var trigger := Effect.new(null, pattern, consequence)
-	trigger.policy = Effect.Policy.OPTIONAL
-	first.trigger_effects.append(trigger)
 	var checkpoint := harness.checkpoint()
 	if not _check(checkpoint != null, "Capture the settled boundary"):
 		_finish()
 		return
+	var baseline := first.printed_state
 	var saved_state := JSON.stringify(SaveState._capture_state())
 	var next_event := EffectEvent._next_occurrence_id
 	var next_grant := Match._next_timed_grant_id
@@ -84,6 +101,7 @@ func _run() -> void:
 	if not _check(harness.restore_snapshot(checkpoint, empty), "Restore the boundary after mutations"):
 		_finish()
 		return
+	_check(is_same(first.printed_state, baseline), "Branches share the printed baseline")
 	_check(JSON.stringify(SaveState._capture_state()) == saved_state, "Counters, grants, queued Fire and turn state round-trip")
 	_check(Match.pending_attacks[0].outcome.preview.amount == 2, "Nested combat outcome is isolated from branch mutations")
 	_check(EffectEvent._next_occurrence_id == next_event and Match._next_timed_grant_id == next_grant,
@@ -95,6 +113,19 @@ func _run() -> void:
 	var confirm := harness.decision()
 	if not _check(confirm.get("player") == 1 and Match.active_player == 2 and confirm.options.size() == 2,
 			"The pending trigger belongs to the opponent of the active player"):
+		_finish()
+		return
+	var pending_worker := preload("res://tools/mcts_self_play.gd").new()
+	pending_worker.checkpoint = initial
+	pending_worker.suffix.append({"player": 1, "option": opening.options[0]})
+	pending_worker.suffix.append(suffix[0])
+	pending_worker.settled_steps = 1
+	_check(pending_worker._prepare_search(confirm) and pending_worker.suffix == suffix,
+		"Pending search checkpoints the settled prefix and retains only the trigger command")
+	_check(pending_worker._restore() == confirm and pending_worker._restore() == confirm,
+		"Repeated searches rebuild the opponent-owned picker")
+	pending_worker.free()
+	if not _check(harness.restore_snapshot(checkpoint, suffix), "Restore the counter and combat fixture"):
 		_finish()
 		return
 	_check(harness.checkpoint() == null, "A busy runner retains the previous checkpoint and suffix")
@@ -119,6 +150,24 @@ func _run() -> void:
 	_check(harness.submit(1, {"kind": "confirm_effect", "accepted": false}), "Decline after exploring the accepted branch")
 	_check(JSON.stringify(SaveState._capture_state()) == declined, "Sibling branch produces the same result in either order")
 	_finish()
+
+
+## _run compares fixed-board lookups with axial distance, including zero and oversized radii.
+func _check_spatial_queries() -> void:
+	var center := Match.map[0]
+	var ctx := RuleContext.new(TargetRef.hex(center.hex_id))
+	for radius in [0, 1, 3, 100]:
+		for inside in [false, true]:
+			var selector := DistanceSelector.new(radius)
+			selector.include_inside = inside
+			var expected: Array[int] = []
+			for tile in Match.map:
+				var steps := DistanceSelector.hex_distance(center.coordinate, tile.coordinate)
+				if steps == radius or (inside and steps < radius): expected.append(tile.hex_id)
+			var actual: Array[int] = []
+			for ref in TargetResolver.resolve(selector, TargetRef.Kind.HEX, ctx).candidates:
+				actual.append(ref.id)
+			_check(actual == expected, "Cached distances preserve ordered rings and disks")
 
 
 ## Adds one runtime counter on a non-unit host for the checkpoint isolation fixture.

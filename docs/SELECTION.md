@@ -218,7 +218,7 @@ independently; only the timed grant expires automatically.
 | `Collection.reed_archer_sharpen_trigger` → `Verbs.upgrade_bow` → `Action.upgrade_bow` → `UnitInfo.add_bow_counters` | Wound captures a cost-free ALL-on-SELF upgrade, applied automatically before combat continues. Adds persistent Bow damage/range counters; effective Bow values, selector range, combat, and snapshots read the same properties. |
 | `Collection.grant_action_values` → `Verbs.grant_action_values` → `Action.grant_action_values` | Captures chosen unit recipients and the current player-turn expiry; `UnitInfo.effective_action_values` reads it until `Match._next_turn` expires it after End followups. |
 | `ContinuousEffect.have` → `UnitInfo.effective_action_values` | Derives action values from current sources and recipients without storing per-unit values or mutating shared definitions. |
-| `Collection.squirrel_king_kindle_trigger` → `Verbs.mend` → `Action.mend` | Squirrel King's captured target-stage Fire declaration automatically restores one current life with ALL on SELF as a command followup, capped at max life; it does not wait for attack resolution. |
+| `CardCatalogue.squirrel_king` → `SynergyRules.grow_maximum` → `spend_x` | Kindle awards Ember on surviving contact. The King and Druid bind maximum growth to `RuleNumber.paid_amount(1)`. Alchemist binds Fire damage to the same payment index. |
 | `Collection.thunder_toad_charge_trigger` → `Verbs.up_life` → `Action.up_life` | Thunder Toad's hostile-Stun trigger automatically changes current/max life by −1/+1 with ALL on SELF; `MatchSnapshot` preserves the updated max life. |
 | `RulesRunner.submit(effect, source)` | Managed player command; owns payment, captured followups and token completion. |
 | `Board.observe_execution(execution)` | Runner notification; connects phrase and effect confirmation controls without owning payment. |
@@ -567,9 +567,9 @@ var rules := EffectText.unit_lines(archer)
 
 var king := CardCatalogue.squirrel_king(1)
 var king_action := EffectText.describe_effect(king.effects[0], king)
-# 1🔥3
-var king_trigger := EffectText.describe_effect(king.trigger_effects[0], king)
-# this unit 🔥 to any hex: 1❤️ to itself
+# [S] 1 Fire 3 with Kindle
+var growth := EffectText.describe_effect(king.effects[1], king)
+# [S] -X Ember grants +0/+X Life.
 
 var moth := CardCatalogue.prism_moth(2)
 var trigger_text := EffectText.describe_effect(moth.trigger_effects[0], moth)
@@ -1463,3 +1463,9 @@ Continuous indicator layout: ContinuousCues._process now sizes the circle to 22p
 inside the board left of the caption. hovered_text uses the sprite transform so
 its hitbox follows that placement/scale. refresh colors each source-unit name
 with phase-sign player colors: P1 #ef7770, P2 #6da9ee. Rule text remains unchanged.
+
+## Spatial queries and immediate commits
+
+`RegionMap.layout()` shares ordered rings, disks and pairwise distances across fixed layouts. For example, a radius of two uses the origin's disk at index two. Direction, range bonuses, occupancy and verb legality remain live. Editing a coordinate clears the associated geometry and custom boards can scan coordinates directly. `TargetResolver.resolve()` uses the ordered output directly only for an unconverted built-in DistanceSelector. HEX to UNIT still expands and deduplicates occupants.
+
+`PhraseExecution._refresh()` passes its fresh candidates directly to an immediate ALL or fixed-target commit. Input, including an amount choice, requires fresh validation. The execution callback still checks individual applications after notifications and prior batch mutations.

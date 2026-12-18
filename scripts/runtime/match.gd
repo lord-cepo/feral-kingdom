@@ -181,6 +181,33 @@ func _enter_action() -> void:
 	state_changed.emit()
 	_transitioning = false
 
+## HeadlessMatch.decision calls once per action menu. Discard these vacant cells and
+## live owners before any mutation. Both Bash participants occupy the same blocked ID.
+func deployment_cells() -> Dictionary:
+	var cells := {}
+	if _transitioning or rules_runner.busy() or phase != Phase.ACTION or winner != 0 or active_player not in [1, 2]: return cells
+	var player: Player = players[active_player]
+	if player.deployments_remaining <= 0 or player.actions_remaining <= 0: return cells
+	var occupied := {}
+	var regions := {}
+	for unit in army:
+		if unit != null and unit.t_state == Enum.t_state.DEPLOYED:
+			occupied[unit.ihx] = true
+	for tile in map:
+		if tile == null or occupied.has(tile.hex_id): continue
+		var region := Vector3i(tile.region, tile.side, tile.region_count)
+		if not regions.has(region):
+			regions[region] = ControlResolver.region_owner(tile)
+		cells[tile] = regions[region]
+	return cells
+
+## Shared by the read-only menu and can_deploy. The caller supplies the current hero requirement.
+func reserve_eligible(unit: UnitInfo, must_deploy: bool) -> bool:
+	if unit == null or unit.player != active_player or unit.t_state != Enum.t_state.UNDEPLOYED: return false
+	if unit.type != Enum.type.HERO: return not must_deploy
+	var selected: int = players[active_player].selected_hero_id
+	return selected < 0 or selected == unit.iun
+
 ## Checks card state, required hero deployment, vacancy and allowances; the enemy-control flag also permits opponent-controlled regions.
 ## The local controller calls this both to highlight destinations and before placement.
 ## The printed enemy-control deployment permission is read directly from the hand card.
@@ -190,11 +217,10 @@ func can_deploy(unit_id: int, hex_id: int) -> bool:
 	if participant.deployments_remaining <= 0: return false
 	var unit := get_unit(unit_id)
 	var tile := get_hex(hex_id)
-	if unit == null or tile == null or unit.player != active_player or unit.t_state != Enum.t_state.UNDEPLOYED: return false
-	if unit.type != Enum.type.HERO and hero_deployment_required(): return false
-	if unit.type == Enum.type.HERO and participant.selected_hero_id >= 0 and participant.selected_hero_id != unit_id: return false
-	if participant.actions_remaining <= 0: return false
-	if not occupants(hex_id).is_empty(): return false
+	if tile == null or participant.actions_remaining <= 0: return false
+	if not reserve_eligible(unit, hero_deployment_required()): return false
+	for occupant in army:
+		if occupant != null and occupant.t_state == Enum.t_state.DEPLOYED and occupant.ihx == hex_id: return false
 	return Opening.permits(unit, tile, ControlResolver.region_owner(tile))
 
 ## Places a legal unit inactive with one Stun, pays resources and records the first hero choice; returning that hero never unlocks alternatives.

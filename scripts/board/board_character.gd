@@ -36,7 +36,7 @@ const TURN_POSE_DURATION := 0.12
 const IDLE_OPACITY := 0.4
 ## Normal and Bash unit/info hover transitions share this duration.
 const HOVER_FADE_DURATION := 0.18
-## The median idle silhouette is 48 pixels tall. Preserve its previous 3x world size.
+## Visible height of the front-facing pose reached when stand-up finishes.
 const BOARD_HEIGHT := 144.0
 const BOARD_FEET := 52.0
 const DEPLOY_LIFT := 48.0
@@ -194,7 +194,7 @@ static func frame_sheet(frame: Texture2D) -> Texture2D:
 
 ## Binds each mapped card to preloaded idle, selected facings, walk and action arrays without loading or decoding textures again.
 ## HexCell calls before parenting a stationary figure; Board calls for a travelling overlay.
-## One uniform scale per appearance fits the visible idle height. All clips and both owners keep that scale.
+## HexCell and travelling overlays size both owners from the standing south silhouette once, before playback.
 ## Transparent pixel edges and hover alpha are preserved.
 ## manifest.json supplies each appearance's eight directional walk counts and stand/action lengths.
 ## All six use seated/standing art and a foot-grounded nine-frame rise; Mole King takes Fireball from its alternate stand1 state.
@@ -224,7 +224,8 @@ func setup(identifier: int, moving: bool = false) -> void:
 	action_frames = pack.action
 	foot_levels = pack.feet
 	if key == "reed-archer": action_pose = action_frames.back()
-	scale = Vector2.ONE * (BOARD_HEIGHT / float(idle_frame.get_height()))
+	var standing_bounds: Rect2 = pack.bounds[facing_frames[0].get_instance_id()]
+	scale = Vector2.ONE * (BOARD_HEIGHT / standing_bounds.size.y)
 	_show_frame(facing_frames[0] if moving else idle_frame)
 	z_index = 3
 	modulate.a = 1.0 if moving else IDLE_OPACITY
